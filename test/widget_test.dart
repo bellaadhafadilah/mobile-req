@@ -7,6 +7,7 @@ import 'package:req_rsab/features/komplain/presentation/pages/komplain_form_page
 import 'package:req_rsab/features/permintaan/presentation/pages/request_form_page.dart';
 import 'package:req_rsab/features/dashboard_req/presentation/pages/dashboard_req_page.dart';
 import 'package:req_rsab/features/auth/presentation/pages/login_page.dart';
+import 'package:req_rsab/features/auth/presentation/pages/pelapor_profile_page.dart';
 import 'package:req_rsab/services/api_service.dart';
 
 Future<PelaporProfile> _emptyReporterProfile() async => const PelaporProfile(
@@ -246,6 +247,208 @@ void main() {
     expect(find.text('Captcha'), findsOneWidget);
     expect(find.text('Masukkan captcha'), findsOneWidget);
     expect(find.text('Kirim Permintaan'), findsOneWidget);
+  });
+
+  testWidgets('RequestFormPage prefills available reporter profile data', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RequestFormPage(
+          profileLoader: () async => const PelaporProfile(
+            name: 'Rina Kusuma',
+            username: 'rina',
+            email: 'rina@example.com',
+            jenisPelapor: 'internal',
+            unitKerja: 'Instalasi Farmasi',
+            ruangan: 'Ruang Melati',
+            noTelepon: '08123456789',
+            extension: '',
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      tester
+          .widget<TextFormField>(
+            find.byKey(const ValueKey('request-unit-field')),
+          )
+          .controller!
+          .text,
+      'Instalasi Farmasi',
+    );
+    expect(
+      tester
+          .widget<TextFormField>(
+            find.byKey(const ValueKey('request-name-field')),
+          )
+          .controller!
+          .text,
+      'Rina Kusuma',
+    );
+    expect(
+      tester
+          .widget<TextFormField>(
+            find.byKey(const ValueKey('request-email-field')),
+          )
+          .controller!
+          .text,
+      'rina@example.com',
+    );
+    expect(
+      tester
+          .widget<TextFormField>(
+            find.byKey(const ValueKey('request-phone-field')),
+          )
+          .controller!
+          .text,
+      '08123456789',
+    );
+  });
+
+  testWidgets('RequestFormPage profile loading preserves manual field edits', (
+    WidgetTester tester,
+  ) async {
+    final profileCompleter = Completer<PelaporProfile>();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RequestFormPage(profileLoader: () => profileCompleter.future),
+      ),
+    );
+
+    for (final entry in const {
+      'request-name-field': 'Nama manual',
+      'request-email-field': 'manual@example.com',
+      'request-phone-field': '08123456789',
+    }.entries) {
+      final field = find.byKey(ValueKey(entry.key));
+      await tester.ensureVisible(field);
+      await tester.enterText(field, entry.value);
+    }
+
+    profileCompleter.complete(
+      const PelaporProfile(
+        name: 'Nama dari profil',
+        username: 'rina',
+        email: 'rina@example.com',
+        jenisPelapor: 'internal',
+        unitKerja: 'Instalasi Farmasi',
+        ruangan: 'Ruang Melati',
+        noTelepon: '08111111111',
+        extension: '',
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      tester
+          .widget<TextFormField>(
+            find.byKey(const ValueKey('request-name-field')),
+          )
+          .controller!
+          .text,
+      'Nama manual',
+    );
+    expect(
+      tester
+          .widget<TextFormField>(
+            find.byKey(const ValueKey('request-email-field')),
+          )
+          .controller!
+          .text,
+      'manual@example.com',
+    );
+    expect(
+      tester
+          .widget<TextFormField>(
+            find.byKey(const ValueKey('request-phone-field')),
+          )
+          .controller!
+          .text,
+      '08123456789',
+    );
+    expect(
+      tester
+          .widget<TextFormField>(
+            find.byKey(const ValueKey('request-unit-field')),
+          )
+          .controller!
+          .text,
+      'Instalasi Farmasi',
+    );
+  });
+
+  testWidgets('PelaporProfilePage saves the edited profile fields', (
+    WidgetTester tester,
+  ) async {
+    Map<String, String?>? submitted;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PelaporProfilePage(
+          profileLoader: () async => const PelaporProfile(
+            name: 'Rina Kusuma',
+            username: 'rina',
+            email: 'rina@example.com',
+            jenisPelapor: 'internal',
+            unitKerja: 'OSDM',
+            ruangan: 'Ruang Melati',
+            noTelepon: '08123456789',
+            extension: '1234',
+          ),
+          profileUpdater:
+              ({
+                required String name,
+                required String jenisPelapor,
+                required String unitKerja,
+                required String ruangan,
+                required String noTelepon,
+                String? extension,
+              }) async {
+                submitted = {
+                  'name': name,
+                  'jenisPelapor': jenisPelapor,
+                  'unitKerja': unitKerja,
+                  'ruangan': ruangan,
+                  'noTelepon': noTelepon,
+                  'extension': extension,
+                };
+              },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    Future<void> editProfileField(String key, String value) async {
+      final field = find.descendant(
+        of: find.byKey(ValueKey(key)),
+        matching: find.byType(TextFormField),
+      );
+      await tester.ensureVisible(field);
+      await tester.enterText(field, value);
+    }
+
+    await editProfileField('profile-name-field', 'Rina Kusuma Baru');
+    await editProfileField('profile-unit-field', 'Instalasi Farmasi');
+    await editProfileField('profile-room-field', 'Ruang Anggrek');
+    await editProfileField('profile-phone-field', '08123456780');
+    await editProfileField('profile-extension-field', '4321');
+
+    final saveButton = find.text('Simpan Profil');
+    await tester.ensureVisible(saveButton);
+    await tester.tap(saveButton);
+    await tester.pumpAndSettle();
+
+    expect(submitted, {
+      'name': 'Rina Kusuma Baru',
+      'jenisPelapor': 'internal',
+      'unitKerja': 'Instalasi Farmasi',
+      'ruangan': 'Ruang Anggrek',
+      'noTelepon': '08123456780',
+      'extension': '4321',
+    });
+    expect(find.text('Profil berhasil diperbarui.'), findsOneWidget);
   });
 
   testWidgets('DashboardReqPage render test', (WidgetTester tester) async {

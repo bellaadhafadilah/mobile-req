@@ -146,7 +146,7 @@ void main() {
           expect(options.method, 'PUT');
           expect(options.data, {
             'name': 'Nama Baru',
-            'jenis_pelapor': 'external',
+            'jenis_pelapor': 'Eksternal',
             'unit_kerja': 'Rawat Inap',
             'ruangan': 'Ruang 2',
             'no_telepon': '08987654321',

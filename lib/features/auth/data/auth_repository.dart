@@ -96,6 +96,18 @@ class PelaporProfile {
   }
 }
 
+/// Nilai yang dikirim ke `PUT profile`.
+///
+/// Form menyimpan `internal` / `external`, tetapi validasi server
+/// menolak huruf kecil (`The selected jenis pelapor is invalid`).
+String _jenisPelaporForApi(String value) {
+  return switch (value.trim().toLowerCase()) {
+    'internal' => 'Internal',
+    'external' || 'eksternal' => 'Eksternal',
+    _ => value.trim(),
+  };
+}
+
 class AuthRepository {
   AuthRepository(this._api);
 
@@ -116,7 +128,7 @@ class AuthRepository {
   }) async {
     final payload = <String, dynamic>{
       'name': name,
-      'jenis_pelapor': jenisPelapor,
+      'jenis_pelapor': _jenisPelaporForApi(jenisPelapor),
       'unit_kerja': unitKerja,
       'ruangan': ruangan,
       'no_telepon': noTelepon,

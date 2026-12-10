@@ -16,8 +16,12 @@ import 'package:req_rsab/features/permintaan/presentation/pages/request_form_pag
 import 'package:req_rsab/features/status/presentation/pages/cek_status_page.dart';
 import 'package:req_rsab/services/api_service.dart';
 
+typedef DashboardProfileLoader = Future<PelaporProfile> Function();
+
 class HomePage extends StatefulWidget {
-  const HomePage({super.key});
+  const HomePage({super.key, this.profileLoader});
+
+  final DashboardProfileLoader? profileLoader;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -31,6 +35,10 @@ class _HomePageState extends State<HomePage> {
   int _komplainTotal = 0;
   bool _summarySynced = false;
   List<_RecentTicketPreview> _recentTickets = const [];
+  String? _reporterName;
+  String? _reporterUnit;
+  String? _profileHeaderError;
+  bool _isLoadingProfile = true;
 
   static const String _logoAsset = 'icons/logo-fullname.png';
 
@@ -38,6 +46,44 @@ class _HomePageState extends State<HomePage> {
   void initState() {
     super.initState();
     _loadLiveSummary();
+    _loadReporterProfile();
+  }
+
+  Future<void> _loadReporterProfile() async {
+    try {
+      final profile =
+          await (widget.profileLoader?.call() ??
+              ApiService.instance.getProfile());
+      if (!mounted) return;
+      setState(() {
+        _reporterName = profile.name.trim().isEmpty
+            ? null
+            : profile.name.trim();
+        _reporterUnit = profile.unitKerja.trim().isEmpty
+            ? null
+            : profile.unitKerja.trim();
+        _profileHeaderError = null;
+        _isLoadingProfile = false;
+      });
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _profileHeaderError = error.message;
+        _isLoadingProfile = false;
+      });
+    } on FormatException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _profileHeaderError = error.message;
+        _isLoadingProfile = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _profileHeaderError = error.toString();
+        _isLoadingProfile = false;
+      });
+    }
   }
 
   @override
@@ -108,10 +154,42 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  void _openProfilePage() {
+    LiquidHaptics.tap();
+    Navigator.of(context)
+        .push<void>(
+          MaterialPageRoute(builder: (_) => const PelaporProfilePage()),
+        )
+        .then((_) {
+          if (mounted) _loadReporterProfile();
+        });
+  }
+
+  Future<void> _handleLogout() async {
+    LiquidHaptics.tap();
+    final confirmed = await showLogoutConfirmDialog(context);
+    if (!confirmed || !mounted) return;
+
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      ProviderScope.containerOf(
+        context,
+        listen: false,
+      ).read(authSessionProvider.notifier).signOut();
+      router.go(AppRoutes.login);
+      return;
+    }
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(builder: (context) => const LoginPage()),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final padding = MediaQuery.paddingOf(context);
+    final textScale = MediaQuery.textScalerOf(context).scale(14) / 14.0;
 
     // 4 tab utama di Bottom Bar — tanpa duplikasi kartu di body Beranda
     const navItems = [
@@ -174,436 +252,719 @@ class _HomePageState extends State<HomePage> {
             return false;
           },
           child: RefreshIndicator(
+            color: DashboardV2Tokens.primaryIcon(context),
             onRefresh: _loadLiveSummary,
-            child: SingleChildScrollView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: EdgeInsets.fromLTRB(
-                20,
-                padding.top + 16,
-                20,
-                72 + 26 + padding.bottom + 16,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // 1. Header bersih: kapsul logo + tombol Keluar kaca (BackdropFilter #1)
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Flexible(
-                        child: RepaintBoundary(
-                          child: Container(
-                            height: 56,
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.88),
-                              borderRadius: BorderRadius.circular(28),
-                              border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.92),
-                                width: 1.0,
-                              ),
-                              boxShadow: const [
-                                DashboardV2Tokens.logoCapsuleShadow,
-                              ],
-                            ),
-                            child: Center(
-                              widthFactor: 1.0,
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Image.asset(
-                                  _logoAsset,
-                                  height: 38,
-                                  cacheHeight: 114,
-                                  fit: BoxFit.contain,
-                                  semanticLabel:
-                                      'Logo Kemenkes RSAB Harapan Kita',
-                                  errorBuilder: (context, error, stackTrace) {
-                                    return const SizedBox(
-                                      width: 96,
-                                      height: 38,
-                                    );
-                                  },
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      IconButton(
-                        key: const ValueKey('reporter-profile-button'),
-                        tooltip: 'Profil',
-                        constraints: const BoxConstraints.tightFor(
-                          width: 48,
-                          height: 48,
-                        ),
-                        padding: EdgeInsets.zero,
-                        onPressed: () {
-                          LiquidHaptics.tap();
-                          Navigator.of(context).push<void>(
-                            MaterialPageRoute(
-                              builder: (_) => const PelaporProfilePage(),
-                            ),
-                          );
-                        },
-                        icon: Container(
-                          width: 48,
-                          height: 48,
-                          decoration: BoxDecoration(
-                            color: isDark
-                                ? Colors.white.withValues(alpha: 0.10)
-                                : Colors.white.withValues(alpha: 0.88),
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: isDark
-                                  ? Colors.white.withValues(alpha: 0.22)
-                                  : Colors.white.withValues(alpha: 0.94),
-                            ),
-                            boxShadow: const [
-                              DashboardV2Tokens.logoCapsuleShadow,
-                            ],
-                          ),
-                          child: Icon(
-                            Icons.person_outline_rounded,
-                            size: 21,
-                            color: isDark
-                                ? Colors.white
-                                : DashboardV2Tokens.textPrimary,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      GlassSurface(
-                        variant: GlassSurfaceVariant.frosted,
-                        tier: GlassSurfaceTier.premium,
-                        width: 48,
-                        height: 48,
-                        borderRadius: BorderRadius.circular(24),
-                        tooltip: 'Keluar',
-                        semanticLabel: 'Keluar',
-                        onTap: () async {
-                          LiquidHaptics.tap();
-                          final confirmed = await showLogoutConfirmDialog(
-                            context,
-                          );
-                          if (!confirmed || !context.mounted) return;
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final isCompact = constraints.maxWidth < 380;
+                final horizontalPad = isCompact ? 16.0 : 20.0;
+                final stackSideCards =
+                    constraints.maxWidth < 340 ||
+                    (isCompact && textScale >= 1.4);
 
-                          final router = GoRouter.maybeOf(context);
-                          if (router != null) {
-                            ProviderScope.containerOf(
-                              context,
-                              listen: false,
-                            ).read(authSessionProvider.notifier).signOut();
-                            router.go(AppRoutes.login);
-                            return;
-                          }
-                          Navigator.pushReplacement(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => const LoginPage(),
-                            ),
-                          );
-                        },
-                        child: Center(
-                          child: Icon(
-                            Icons.logout_rounded,
-                            size: 21,
-                            color: isDark
-                                ? Colors.white
-                                : DashboardV2Tokens.textPrimary,
+                return SingleChildScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: EdgeInsets.fromLTRB(
+                    horizontalPad,
+                    padding.top + 14,
+                    horizontalPad,
+                    72 + 26 + padding.bottom + 20,
+                  ),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 680),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          // 1. Header profil dan tombol Keluar
+                          _HomeProfileHeader(
+                            isDark: isDark,
+                            reporterName: _reporterName,
+                            reporterUnit: _reporterUnit,
+                            isLoadingProfile: _isLoadingProfile,
+                            profileHeaderError: _profileHeaderError,
+                            onProfileTap: _openProfilePage,
+                            onLogoutTap: _handleLogout,
                           ),
+
+                          const SizedBox(height: 18),
+
+                          // 2. Blok Judul & Identitas Institusi
+                          LiquidStaggeredEntrance(
+                            index: 0,
+                            child: _HomeTitleHeader(
+                              isDark: isDark,
+                              isCompact: isCompact,
+                              logoAsset: _logoAsset,
+                            ),
+                          ),
+
+                          const SizedBox(height: 20),
+
+                          // 3. Ringkasan Real-Time & Akses Dashboard Permintaan
+                          LiquidStaggeredEntrance(
+                            index: 1,
+                            child: _HomeSummaryCard(
+                              isDark: isDark,
+                              isCompact: isCompact,
+                              stackCounters: stackSideCards,
+                              summarySynced: _summarySynced,
+                              permintaanTotal: _permintaanTotal,
+                              komplainTotal: _komplainTotal,
+                              recentTickets: _recentTickets,
+                              onTap: () =>
+                                  _navigateTo(const DashboardReqPage(), 0),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _HomeProfileHeader extends StatelessWidget {
+  const _HomeProfileHeader({
+    required this.isDark,
+    required this.reporterName,
+    required this.reporterUnit,
+    required this.isLoadingProfile,
+    required this.profileHeaderError,
+    required this.onProfileTap,
+    required this.onLogoutTap,
+  });
+
+  final bool isDark;
+  final String? reporterName;
+  final String? reporterUnit;
+  final bool isLoadingProfile;
+  final String? profileHeaderError;
+  final VoidCallback onProfileTap;
+  final VoidCallback onLogoutTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = DashboardV2Tokens.primaryIcon(context);
+    final unitText =
+        reporterUnit ??
+        (isLoadingProfile
+            ? 'Memuat unit kerja...'
+            : profileHeaderError == null
+            ? 'Unit kerja belum tersedia'
+            : 'Unit kerja gagal dimuat');
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: isDark
+            ? Colors.white.withValues(alpha: 0.08)
+            : Colors.white.withValues(alpha: 0.88),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.14)
+              : Colors.white.withValues(alpha: 0.95),
+        ),
+        boxShadow: const [DashboardV2Tokens.logoCapsuleShadow],
+      ),
+      child: Row(
+        children: [
+          IconButton(
+            key: const ValueKey('reporter-profile-button'),
+            tooltip: 'Profil',
+            constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+            padding: EdgeInsets.zero,
+            onPressed: onProfileTap,
+            icon: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: isDark
+                          ? [
+                              const Color(0xFF31B86B).withValues(alpha: 0.28),
+                              const Color(0xFF009B8D).withValues(alpha: 0.18),
+                            ]
+                          : [
+                              const Color(0xFF009B8D).withValues(alpha: 0.14),
+                              const Color(0xFF007A38).withValues(alpha: 0.14),
+                            ],
+                    ),
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: accent.withValues(alpha: isDark ? 0.45 : 0.25),
+                    ),
+                  ),
+                  child: Icon(
+                    Icons.person_rounded,
+                    size: 22,
+                    color: isDark ? Colors.white : const Color(0xFF007A38),
+                  ),
+                ),
+                Positioned(
+                  right: 0,
+                  bottom: 0,
+                  child: Container(
+                    width: 11,
+                    height: 11,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF22C55E),
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: isDark ? const Color(0xFF0F2234) : Colors.white,
+                        width: 2,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: onProfileTap,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 4,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        reporterName ?? 'Profil Pelapor',
+                        key: const ValueKey('dashboard-reporter-name'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: DashboardV2Tokens.primaryText(context),
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.15,
                         ),
+                      ),
+                      const SizedBox(height: 3),
+                      Row(
+                        children: [
+                          Icon(Icons.business_rounded, size: 13, color: accent),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: Text(
+                              unitText,
+                              key: const ValueKey('dashboard-reporter-unit'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: DashboardV2Tokens.subtitleText(context),
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          GlassSurface(
+            variant: GlassSurfaceVariant.frosted,
+            tier: GlassSurfaceTier.premium,
+            width: 48,
+            height: 48,
+            borderRadius: BorderRadius.circular(24),
+            tooltip: 'Keluar',
+            semanticLabel: 'Keluar',
+            onTap: onLogoutTap,
+            child: Center(
+              child: Icon(
+                Icons.logout_rounded,
+                size: 20,
+                color: isDark ? Colors.white : DashboardV2Tokens.textPrimary,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
-                  const SizedBox(height: 18),
+class _HomeTitleHeader extends StatelessWidget {
+  const _HomeTitleHeader({
+    required this.isDark,
+    required this.isCompact,
+    required this.logoAsset,
+  });
 
-                  // 2. Blok Judul
-                  LiquidStaggeredEntrance(
-                    index: 0,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'DASHBOARD',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 1.2,
-                            color: DashboardV2Tokens.eyebrow(context),
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Semantics(
-                          header: true,
-                          child: Text(
-                            'Portal Layanan IT',
-                            style: TextStyle(
-                              fontSize: 28,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: -0.56,
-                              height: 1.15,
-                              color: DashboardV2Tokens.primaryText(context),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'RSAB Harapan Kita',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: DashboardV2Tokens.subheadingText(context),
-                          ),
-                        ),
-                      ],
+  final bool isDark;
+  final bool isCompact;
+  final String logoAsset;
+
+  @override
+  Widget build(BuildContext context) {
+    final eyebrowColor = DashboardV2Tokens.eyebrow(context);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: eyebrowColor.withValues(alpha: isDark ? 0.16 : 0.10),
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(
+                  color: eyebrowColor.withValues(alpha: isDark ? 0.30 : 0.18),
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 6,
+                    height: 6,
+                    decoration: BoxDecoration(
+                      color: eyebrowColor,
+                      shape: BoxShape.circle,
                     ),
                   ),
-
-                  const SizedBox(height: 20),
-
-                  // 3. Hero CTA Utama (tinted BackdropFilter #2)
-                  LiquidStaggeredEntrance(
-                    index: 1,
-                    child: GlassSurface(
-                      variant: GlassSurfaceVariant.tinted,
-                      tier: GlassSurfaceTier.premium,
-                      borderRadius: BorderRadius.circular(28),
-                      constraints: const BoxConstraints(minHeight: 104),
-                      padding: const EdgeInsets.all(18),
-                      onTap: () => _navigateTo(const RequestFormPage(), 1),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 44,
-                            height: 44,
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.18),
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.35),
-                                width: 1.0,
-                              ),
-                            ),
-                            child: const Icon(
-                              Icons.note_add_outlined,
-                              color: Colors.white,
-                              size: 22,
-                            ),
-                          ),
-                          const SizedBox(width: 14),
-                          const Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Text(
-                                  'Request Permintaan Baru',
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w700,
-                                    color: Colors.white,
-                                    letterSpacing: -0.2,
-                                  ),
-                                ),
-                                SizedBox(height: 4),
-                                Text(
-                                  'Buat dan ajukan permintaan layanan IT baru',
-                                  style: TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w500,
-                                    color: DashboardV2Tokens.tintedSubtitle,
-                                    height: 1.35,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Container(
-                            width: 40,
-                            height: 40,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: Colors.white,
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.14),
-                                  blurRadius: 12,
-                                  offset: const Offset(0, 4),
-                                ),
-                              ],
-                            ),
-                            child: const Icon(
-                              Icons.arrow_forward_rounded,
-                              color: DashboardV2Tokens.tintedArrowIcon,
-                              size: 20,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-
-                  const SizedBox(height: 16),
-
-                  // 4. Ringkasan Real-Time & Akses Dashboard Permintaan (non-duplikat)
-                  LiquidStaggeredEntrance(
-                    index: 2,
-                    child: GlassSurface(
-                      variant: GlassSurfaceVariant.frosted,
-                      tier: GlassSurfaceTier.simulated,
-                      borderRadius: BorderRadius.circular(24),
-                      constraints: const BoxConstraints(minHeight: 92),
-                      padding: const EdgeInsets.all(16),
-                      onTap: () => _navigateTo(const DashboardReqPage(), 0),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Icon(
-                                Icons.grid_view_rounded,
-                                size: 20,
-                                color: DashboardV2Tokens.primaryIcon(context),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  'Dashboard Permintaan',
-                                  style: TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w700,
-                                    color: DashboardV2Tokens.primaryText(
-                                      context,
-                                    ),
-                                    letterSpacing: -0.2,
-                                  ),
-                                ),
-                              ),
-                              if (_summarySynced)
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 3,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: LiquidGlassTokens.accentGreen
-                                        .withValues(alpha: 0.14),
-                                    borderRadius: BorderRadius.circular(999),
-                                  ),
-                                  child: const Text(
-                                    'Live',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w700,
-                                      color: LiquidGlassTokens
-                                          .accentGreenAccessible,
-                                    ),
-                                  ),
-                                ),
-                              const SizedBox(width: 6),
-                              Icon(
-                                Icons.chevron_right_rounded,
-                                size: 18,
-                                color: DashboardV2Tokens.chevronColor(context),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: _LiveCounterTile(
-                                  label: 'Permintaan IT',
-                                  value: '$_permintaanTotal',
-                                  color: LiquidGlassTokens.primaryBlue,
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: _LiveCounterTile(
-                                  label: 'Komplain IT',
-                                  value: '$_komplainTotal',
-                                  color: LiquidGlassTokens.accentOrange,
-                                ),
-                              ),
-                            ],
-                          ),
-                          if (_recentTickets.isNotEmpty) ...[
-                            const SizedBox(height: 14),
-                            Text(
-                              'Tiket Terbaru',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: DashboardV2Tokens.subtitleText(context),
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            ..._recentTickets.map(
-                              (ticket) => Padding(
-                                padding: const EdgeInsets.only(bottom: 6),
-                                child: Row(
-                                  children: [
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 7,
-                                        vertical: 2,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color:
-                                            (ticket.jenis == 'Komplain'
-                                                    ? LiquidGlassTokens
-                                                          .accentOrange
-                                                    : LiquidGlassTokens
-                                                          .primaryBlue)
-                                                .withValues(alpha: 0.14),
-                                        borderRadius: BorderRadius.circular(8),
-                                      ),
-                                      child: Text(
-                                        '#${ticket.ticketNo}',
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w700,
-                                          color: ticket.jenis == 'Komplain'
-                                              ? LiquidGlassTokens.accentOrange
-                                              : DashboardV2Tokens.primaryIcon(
-                                                  context,
-                                                ),
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: Text(
-                                        '${ticket.judul} • ${ticket.unit}',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontSize: 12.5,
-                                          fontWeight: FontWeight.w500,
-                                          color: DashboardV2Tokens.primaryText(
-                                            context,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
+                  const SizedBox(width: 6),
+                  Text(
+                    'DASHBOARD',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 1.1,
+                      color: eyebrowColor,
                     ),
                   ),
                 ],
               ),
             ),
+            const Spacer(),
+            RepaintBoundary(
+              child: Container(
+                height: 36,
+                width: 104,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.92),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.96),
+                  ),
+                  boxShadow: const [DashboardV2Tokens.logoCapsuleShadow],
+                ),
+                alignment: Alignment.center,
+                child: Image.asset(
+                  logoAsset,
+                  height: 28,
+                  fit: BoxFit.contain,
+                  semanticLabel: 'Logo Kemenkes RSAB Harapan Kita',
+                  errorBuilder: (context, error, stackTrace) =>
+                      const SizedBox(width: 84, height: 28),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Semantics(
+          header: true,
+          child: Text(
+            'Portal Layanan IT',
+            style: TextStyle(
+              fontSize: isCompact ? 26 : 28,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.6,
+              height: 1.12,
+              color: DashboardV2Tokens.primaryText(context),
+            ),
           ),
         ),
+        const SizedBox(height: 6),
+        Row(
+          children: [
+            Container(
+              width: 18,
+              height: 3.5,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(999),
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF009B8D), Color(0xFF007A38)],
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'RSAB Harapan Kita',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: DashboardV2Tokens.subheadingText(context),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _HomeSummaryCard extends StatelessWidget {
+  const _HomeSummaryCard({
+    required this.isDark,
+    required this.isCompact,
+    required this.stackCounters,
+    required this.summarySynced,
+    required this.permintaanTotal,
+    required this.komplainTotal,
+    required this.recentTickets,
+    required this.onTap,
+  });
+
+  final bool isDark;
+  final bool isCompact;
+  final bool stackCounters;
+  final bool summarySynced;
+  final int permintaanTotal;
+  final int komplainTotal;
+  final List<_RecentTicketPreview> recentTickets;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final primaryIcon = DashboardV2Tokens.primaryIcon(context);
+    final permintaanColor = isDark
+        ? const Color(0xFF34D399)
+        : const Color(0xFF007A38);
+    final komplainColor = isDark
+        ? const Color(0xFFFBBF24)
+        : const Color(0xFFC2410C);
+
+    return GlassSurface(
+      variant: GlassSurfaceVariant.frosted,
+      tier: GlassSurfaceTier.simulated,
+      borderRadius: BorderRadius.circular(24),
+      constraints: const BoxConstraints(minHeight: 92),
+      padding: EdgeInsets.all(isCompact ? 15 : 18),
+      onTap: onTap,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: primaryIcon.withValues(alpha: isDark ? 0.18 : 0.11),
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Icon(
+                  Icons.grid_view_rounded,
+                  size: 19,
+                  color: primaryIcon,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Dashboard Permintaan',
+                      style: TextStyle(
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w800,
+                        color: DashboardV2Tokens.primaryText(context),
+                        letterSpacing: -0.2,
+                      ),
+                    ),
+                    const SizedBox(height: 1),
+                    Text(
+                      'Ringkasan antrean & tiket terbaru',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w500,
+                        color: DashboardV2Tokens.subtitleText(context),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (summarySynced) ...[
+                const SizedBox(width: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: LiquidGlassTokens.accentGreen.withValues(
+                      alpha: isDark ? 0.20 : 0.13,
+                    ),
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(
+                      color: LiquidGlassTokens.accentGreen.withValues(
+                        alpha: isDark ? 0.35 : 0.24,
+                      ),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 6,
+                        height: 6,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: isDark
+                              ? const Color(0xFF4ADE80)
+                              : LiquidGlassTokens.accentGreenAccessible,
+                        ),
+                      ),
+                      const SizedBox(width: 5),
+                      Text(
+                        'Live',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: isDark
+                              ? const Color(0xFF86EFAC)
+                              : LiquidGlassTokens.accentGreenAccessible,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              const SizedBox(width: 6),
+              Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.08)
+                      : Colors.black.withValues(alpha: 0.04),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  Icons.chevron_right_rounded,
+                  size: 18,
+                  color: DashboardV2Tokens.chevronColor(context),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          if (stackCounters) ...[
+            _LiveCounterTile(
+              label: 'Permintaan IT',
+              subtitle: 'Total pengajuan',
+              value: '$permintaanTotal',
+              icon: Icons.assignment_turned_in_rounded,
+              color: permintaanColor,
+            ),
+            const SizedBox(height: 10),
+            _LiveCounterTile(
+              label: 'Komplain IT',
+              subtitle: 'Total laporan',
+              value: '$komplainTotal',
+              icon: Icons.build_circle_rounded,
+              color: komplainColor,
+            ),
+          ] else
+            Row(
+              children: [
+                Expanded(
+                  child: _LiveCounterTile(
+                    label: 'Permintaan IT',
+                    subtitle: 'Total pengajuan',
+                    value: '$permintaanTotal',
+                    icon: Icons.assignment_turned_in_rounded,
+                    color: permintaanColor,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _LiveCounterTile(
+                    label: 'Komplain IT',
+                    subtitle: 'Total laporan',
+                    value: '$komplainTotal',
+                    icon: Icons.build_circle_rounded,
+                    color: komplainColor,
+                  ),
+                ),
+              ],
+            ),
+          if (recentTickets.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            Divider(
+              height: 1,
+              color: isDark
+                  ? Colors.white.withValues(alpha: 0.10)
+                  : Colors.black.withValues(alpha: 0.06),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Tiket Terbaru',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w800,
+                      color: DashboardV2Tokens.primaryText(context),
+                    ),
+                  ),
+                ),
+                Text(
+                  'Lihat semua',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: primaryIcon,
+                  ),
+                ),
+                const SizedBox(width: 2),
+                Icon(Icons.arrow_forward_rounded, size: 13, color: primaryIcon),
+              ],
+            ),
+            const SizedBox(height: 10),
+            for (var i = 0; i < recentTickets.length; i++) ...[
+              _RecentTicketRow(ticket: recentTickets[i], isDark: isDark),
+              if (i < recentTickets.length - 1) const SizedBox(height: 8),
+            ],
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _RecentTicketRow extends StatelessWidget {
+  const _RecentTicketRow({required this.ticket, required this.isDark});
+
+  final _RecentTicketPreview ticket;
+  final bool isDark;
+
+  @override
+  Widget build(BuildContext context) {
+    final isKomplain = ticket.jenis == 'Komplain';
+    final badgeColor = isKomplain
+        ? (isDark ? const Color(0xFFFBBF24) : const Color(0xFFC2410C))
+        : (isDark ? const Color(0xFF34D399) : const Color(0xFF007A38));
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+      decoration: BoxDecoration(
+        color: isDark
+            ? Colors.white.withValues(alpha: 0.05)
+            : Colors.white.withValues(alpha: 0.72),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.09)
+              : Colors.black.withValues(alpha: 0.05),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: badgeColor.withValues(alpha: isDark ? 0.18 : 0.11),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  '#${ticket.ticketNo}',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    color: badgeColor,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 7,
+                  vertical: 2.5,
+                ),
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.08)
+                      : Colors.black.withValues(alpha: 0.04),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  ticket.jenis,
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    color: DashboardV2Tokens.subtitleText(context),
+                  ),
+                ),
+              ),
+              if (ticket.tanggal.trim().isNotEmpty) ...[
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    ticket.tanggal,
+                    textAlign: TextAlign.right,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w500,
+                      color: DashboardV2Tokens.chevronColor(context),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            '${ticket.judul} • ${ticket.unit}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: DashboardV2Tokens.primaryText(context),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -628,22 +989,32 @@ class _RecentTicketPreview {
 class _LiveCounterTile extends StatelessWidget {
   const _LiveCounterTile({
     required this.label,
+    required this.subtitle,
     required this.value,
+    required this.icon,
     required this.color,
   });
 
   final String label;
+  final String subtitle;
   final String value;
+  final IconData icon;
   final Color color;
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: isDark ? 0.16 : 0.08),
-        borderRadius: BorderRadius.circular(14),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: isDark
+              ? [color.withValues(alpha: 0.18), color.withValues(alpha: 0.08)]
+              : [color.withValues(alpha: 0.10), color.withValues(alpha: 0.04)],
+        ),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: color.withValues(alpha: isDark ? 0.30 : 0.18),
         ),
@@ -651,22 +1022,48 @@ class _LiveCounterTile extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w700,
-              color: isDark ? Colors.white : color,
-            ),
+          Row(
+            children: [
+              Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: isDark ? 0.24 : 0.14),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Icon(icon, size: 15, color: color),
+              ),
+              const Spacer(),
+              Text(
+                value,
+                style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w800,
+                  height: 1.0,
+                  color: isDark ? Colors.white : color,
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 2),
+          const SizedBox(height: 10),
           Text(
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w800,
+              color: DashboardV2Tokens.primaryText(context),
+            ),
+          ),
+          const SizedBox(height: 1),
+          Text(
+            subtitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w500,
               color: DashboardV2Tokens.subtitleText(context),
             ),
           ),

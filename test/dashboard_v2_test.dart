@@ -134,14 +134,14 @@ void main() {
   });
 
   testWidgets(
-    'HomePage v2 enforces exact 3 active BackdropFilters and 0 in fallback modes',
+    'HomePage v2 enforces exact 2 active BackdropFilters and 0 in fallback modes',
     (WidgetTester tester) async {
       await tester.pumpWidget(
         MaterialApp(theme: LiquidGlassTheme.light(), home: const HomePage()),
       );
       await tester.pump(const Duration(milliseconds: 350));
 
-      expect(find.byType(BackdropFilter), findsNWidgets(3));
+      expect(find.byType(BackdropFilter), findsNWidgets(2));
 
       // Reduce Transparency / High Contrast
       await tester.pumpWidget(
@@ -219,13 +219,10 @@ void main() {
       expect(profileHeaderSize.width, greaterThanOrEqualTo(48.0));
       expect(profileHeaderSize.height, greaterThanOrEqualTo(48.0));
 
-      final primaryCardRect = tester.getRect(
-        find.ancestor(
-          of: find.text('Request Permintaan Baru'),
-          matching: find.byType(GlassSurface),
-        ),
-      );
-      expect(primaryCardRect.height, greaterThanOrEqualTo(104.0));
+      expect(find.text('Request Permintaan Baru'), findsNothing);
+      expect(find.text('Aksi Cepat'), findsNothing);
+      expect(find.text('Ajukan Komplain'), findsNothing);
+      expect(find.text('Lacak Tiket'), findsNothing);
 
       for (final menuTitle in const ['Dashboard Permintaan']) {
         final cardRect = tester.getRect(
@@ -242,6 +239,42 @@ void main() {
       expect(find.text('Profil Pelapor'), findsOneWidget);
     },
   );
+
+  testWidgets('HomePage header shows the profile name and unit', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: LiquidGlassTheme.light(),
+        home: HomePage(
+          profileLoader: () async => const PelaporProfile(
+            name: 'Rina Kusuma',
+            username: 'rina',
+            email: 'rina@example.com',
+            jenisPelapor: 'internal',
+            unitKerja: 'Instalasi Farmasi',
+            ruangan: 'Ruang Melati',
+            noTelepon: '08123456789',
+            extension: '',
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byKey(const ValueKey('dashboard-reporter-name')),
+      findsOneWidget,
+    );
+    expect(find.text('Rina Kusuma'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('dashboard-reporter-unit')),
+      findsOneWidget,
+    );
+    expect(find.text('Instalasi Farmasi'), findsOneWidget);
+    expect(find.byTooltip('Profil'), findsOneWidget);
+    expect(find.byTooltip('Keluar'), findsOneWidget);
+  });
 
   testWidgets(
     'All 5 additional screens use AuroraBackground, v2 GlassSurface, <= 3 BackdropFilters, and 0 in fallback',

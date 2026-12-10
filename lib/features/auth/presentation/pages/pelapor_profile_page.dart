@@ -5,8 +5,25 @@ import 'package:req_rsab/core/ui/shell/glass_app_bar.dart';
 import 'package:req_rsab/core/ui/shell/glass_scaffold.dart';
 import 'package:req_rsab/services/api_service.dart';
 
+typedef PelaporProfilePageLoader = Future<PelaporProfile> Function();
+typedef PelaporProfilePageUpdater = Future<void> Function({
+  required String name,
+  required String jenisPelapor,
+  required String unitKerja,
+  required String ruangan,
+  required String noTelepon,
+  String? extension,
+});
+
 class PelaporProfilePage extends StatefulWidget {
-  const PelaporProfilePage({super.key});
+  const PelaporProfilePage({
+    super.key,
+    this.profileLoader,
+    this.profileUpdater,
+  });
+
+  final PelaporProfilePageLoader? profileLoader;
+  final PelaporProfilePageUpdater? profileUpdater;
 
   @override
   State<PelaporProfilePage> createState() => _PelaporProfilePageState();
@@ -50,7 +67,9 @@ class _PelaporProfilePageState extends State<PelaporProfilePage> {
       _loadError = null;
     });
     try {
-      final profile = await ApiService.instance.getProfile();
+      final profile =
+          await (widget.profileLoader?.call() ??
+              ApiService.instance.getProfile());
       if (!mounted) return;
       setState(() {
         _nameController.text = profile.name;
@@ -87,14 +106,26 @@ class _PelaporProfilePageState extends State<PelaporProfilePage> {
       _jenisError = null;
     });
     try {
-      await ApiService.instance.updateProfile(
-        name: _nameController.text.trim(),
-        jenisPelapor: _jenisPelapor!,
-        unitKerja: _unitController.text.trim(),
-        ruangan: _roomController.text.trim(),
-        noTelepon: _phoneController.text.trim(),
-        extension: _extensionController.text.trim(),
-      );
+      final updater = widget.profileUpdater;
+      if (updater != null) {
+        await updater(
+          name: _nameController.text.trim(),
+          jenisPelapor: _jenisPelapor!,
+          unitKerja: _unitController.text.trim(),
+          ruangan: _roomController.text.trim(),
+          noTelepon: _phoneController.text.trim(),
+          extension: _extensionController.text.trim(),
+        );
+      } else {
+        await ApiService.instance.updateProfile(
+          name: _nameController.text.trim(),
+          jenisPelapor: _jenisPelapor!,
+          unitKerja: _unitController.text.trim(),
+          ruangan: _roomController.text.trim(),
+          noTelepon: _phoneController.text.trim(),
+          extension: _extensionController.text.trim(),
+        );
+      }
       if (!mounted) return;
       showGlassSnackBar(
         context,
@@ -104,7 +135,9 @@ class _PelaporProfilePageState extends State<PelaporProfilePage> {
     } on ApiException catch (error) {
       if (!mounted) return;
       final fieldErrors = error.fieldErrors.entries
-          .expand((entry) => entry.value.map((message) => '${entry.key}: $message'))
+          .expand(
+            (entry) => entry.value.map((message) => '${entry.key}: $message'),
+          )
           .toList();
       showGlassSnackBar(
         context,
@@ -175,9 +208,8 @@ class _PelaporProfilePageState extends State<PelaporProfilePage> {
             const SizedBox(height: 12),
             Text(
               'Profil gagal dimuat',
-              style: Theme.of(
-                context,
-              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+              style: Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 8),
             Text(
@@ -234,9 +266,8 @@ class _PelaporProfilePageState extends State<PelaporProfilePage> {
                           : _nameController.text,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w800,
-                      ),
+                      style: Theme.of(context).textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w800),
                     ),
                     if ((_username ?? '').isNotEmpty) ...[
                       const SizedBox(height: 3),
@@ -281,13 +312,21 @@ class _PelaporProfilePageState extends State<PelaporProfilePage> {
               children: [
                 Text(
                   'Informasi Akun',
-                  style: Theme.of(
-                    context,
-                  ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                  style: Theme.of(context).textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w800),
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: 4),
+                Text(
+                  'Ubah data yang diperlukan, lalu tekan Simpan Profil.',
+                  style: TextStyle(
+                    color: DashboardV2Tokens.subtitleText(context),
+                    fontSize: 12,
+                  ),
+                ),
+                const SizedBox(height: 14),
                 _field(
                   label: 'Nama lengkap',
+                  fieldKey: const ValueKey('profile-name-field'),
                   controller: _nameController,
                   icon: Icons.badge_outlined,
                   capitalization: TextCapitalization.words,
@@ -326,6 +365,7 @@ class _PelaporProfilePageState extends State<PelaporProfilePage> {
                 const SizedBox(height: 14),
                 _field(
                   label: 'Unit kerja',
+                  fieldKey: const ValueKey('profile-unit-field'),
                   controller: _unitController,
                   icon: Icons.apartment_rounded,
                   capitalization: TextCapitalization.words,
@@ -333,6 +373,7 @@ class _PelaporProfilePageState extends State<PelaporProfilePage> {
                 ),
                 _field(
                   label: 'Ruangan',
+                  fieldKey: const ValueKey('profile-room-field'),
                   controller: _roomController,
                   icon: Icons.meeting_room_outlined,
                   capitalization: TextCapitalization.words,
@@ -340,6 +381,7 @@ class _PelaporProfilePageState extends State<PelaporProfilePage> {
                 ),
                 _field(
                   label: 'Nomor telepon',
+                  fieldKey: const ValueKey('profile-phone-field'),
                   controller: _phoneController,
                   icon: Icons.phone_outlined,
                   keyboardType: TextInputType.phone,
@@ -347,6 +389,7 @@ class _PelaporProfilePageState extends State<PelaporProfilePage> {
                 ),
                 _field(
                   label: 'Extension (opsional)',
+                  fieldKey: const ValueKey('profile-extension-field'),
                   controller: _extensionController,
                   icon: Icons.call_outlined,
                   keyboardType: TextInputType.phone,
@@ -368,6 +411,7 @@ class _PelaporProfilePageState extends State<PelaporProfilePage> {
 
   Widget _field({
     required String label,
+    required Key fieldKey,
     required TextEditingController controller,
     required IconData icon,
     FormFieldValidator<String>? validator,
@@ -377,16 +421,14 @@ class _PelaporProfilePageState extends State<PelaporProfilePage> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: GlassTextFormField(
+        key: fieldKey,
         controller: controller,
         keyboardType: keyboardType,
         textCapitalization: capitalization,
         textInputAction: TextInputAction.next,
         autocorrect: false,
         validator: validator,
-        decoration: InputDecoration(
-          labelText: label,
-          prefixIcon: Icon(icon),
-        ),
+        decoration: InputDecoration(labelText: label, prefixIcon: Icon(icon)),
       ),
     );
   }
