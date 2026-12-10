@@ -3,6 +3,7 @@ import 'dart:ui' show FontFeature;
 import 'package:animations/animations.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+
 import '../tokens/dashboard_v2_tokens.dart';
 import '../tokens/liquid_glass_tokens.dart';
 
@@ -22,10 +23,8 @@ class LiquidGlassTheme {
     required Color primaryColor,
     required Color secondaryColor,
   }) {
-    final plex = GoogleFonts.ibmPlexSansTextTheme(base).apply(
-      bodyColor: primaryColor,
-      displayColor: primaryColor,
-    );
+    final plex = GoogleFonts.ibmPlexSansTextTheme(base)
+        .apply(bodyColor: primaryColor, displayColor: primaryColor);
 
     return plex.copyWith(
       displayLarge: plex.displayLarge?.copyWith(
@@ -166,9 +165,9 @@ class LiquidGlassTheme {
     return base.copyWith(
       brightness: Brightness.light,
       primaryColor: DashboardV2Tokens.iconPrimary,
-      scaffoldBackgroundColor: DashboardV2Tokens.auroraBaseLight.first,
+      scaffoldBackgroundColor: DashboardV2Tokens.backgroundLight,
       pageTransitionsTheme: _buildPageTransitionsTheme(
-        DashboardV2Tokens.auroraBaseLight.first,
+        DashboardV2Tokens.backgroundLight,
       ),
       colorScheme: ColorScheme.fromSeed(
         seedColor: DashboardV2Tokens.iconPrimary,
@@ -206,7 +205,10 @@ class LiquidGlassTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: Colors.white.withValues(alpha: 0.86),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 14,
+        ),
         hintStyle: textTheme.bodyMedium?.copyWith(
           color: DashboardV2Tokens.chevron,
           fontSize: 14,
@@ -249,7 +251,10 @@ class LiquidGlassTheme {
           elevation: 0,
           backgroundColor: DashboardV2Tokens.iconPrimary,
           foregroundColor: Colors.white,
-          minimumSize: const Size(48, 48), // WCAG 48dp minimum tanpa force full-width
+          minimumSize: const Size(
+            48,
+            48,
+          ), // WCAG 48dp minimum tanpa force full-width
           tapTargetSize: MaterialTapTargetSize.padded,
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
           shape: RoundedRectangleBorder(
@@ -295,9 +300,9 @@ class LiquidGlassTheme {
     return base.copyWith(
       brightness: Brightness.dark,
       primaryColor: DashboardV2Tokens.iconPrimaryDark,
-      scaffoldBackgroundColor: DashboardV2Tokens.auroraBaseDark.first,
+      scaffoldBackgroundColor: DashboardV2Tokens.backgroundDark,
       pageTransitionsTheme: _buildPageTransitionsTheme(
-        DashboardV2Tokens.auroraBaseDark.first,
+        DashboardV2Tokens.backgroundDark,
       ),
       colorScheme: ColorScheme.fromSeed(
         seedColor: DashboardV2Tokens.iconPrimaryDark,
@@ -330,12 +335,17 @@ class LiquidGlassTheme {
           color: DashboardV2Tokens.textPrimaryDark,
           fontSize: 20,
         ),
-        iconTheme: const IconThemeData(color: DashboardV2Tokens.textPrimaryDark),
+        iconTheme: const IconThemeData(
+          color: DashboardV2Tokens.textPrimaryDark,
+        ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: const Color(0xFF161F30),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        fillColor: const Color(0xFF192B3B),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 14,
+        ),
         hintStyle: textTheme.bodyMedium?.copyWith(
           color: LiquidGlassTokens.textMutedDark,
           fontSize: 14,

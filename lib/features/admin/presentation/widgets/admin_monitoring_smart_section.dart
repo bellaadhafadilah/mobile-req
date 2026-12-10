@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/ui/components/components.dart';
+import '../../../../core/ui/tokens/liquid_glass_tokens.dart';
 
 /// Modul Monitoring Smart (SmartV1, DATOL, Java(P), Java(S) & Database SMART).
 class AdminMonitoringSmartSection extends StatelessWidget {
@@ -137,7 +138,7 @@ class AdminMonitoringSmartSection extends StatelessWidget {
                                 vertical: 3,
                               ),
                               decoration: BoxDecoration(
-                                color: const Color(0xFF0284C7),
+                                color: LiquidGlassTokens.primaryBlue,
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               child: Text(

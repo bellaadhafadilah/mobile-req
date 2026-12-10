@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../motion/liquid_motion.dart';
 import '../tokens/dashboard_v2_tokens.dart';
 import '../tokens/liquid_glass_tokens.dart';
@@ -31,29 +32,16 @@ class GlassChip extends StatelessWidget {
       curve: LiquidGlassTokens.springCurve,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       decoration: BoxDecoration(
-        color: selected ? primary.withValues(alpha: isDark ? 0.24 : 0.14) : null,
-        gradient: selected
-            ? null
-            : LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: isDark
-                    ? [
-                        Colors.white.withValues(alpha: 0.14),
-                        Colors.white.withValues(alpha: 0.06),
-                      ]
-                    : [
-                        Colors.white.withValues(alpha: 0.92),
-                        Colors.white.withValues(alpha: 0.62),
-                      ],
-              ),
+        color: selected
+            ? primary.withValues(alpha: isDark ? 0.24 : 0.14)
+            : isDark
+            ? LiquidGlassTokens.surfaceSolidDark.withValues(alpha: 0.72)
+            : Colors.white.withValues(alpha: 0.78),
         borderRadius: LiquidGlassTokens.borderRadiusPill,
         border: Border.all(
           color: selected
               ? primary.withValues(alpha: 0.65)
-              : (isDark
-                  ? Colors.white.withValues(alpha: 0.22)
-                  : Colors.white),
+              : (isDark ? Colors.white.withValues(alpha: 0.22) : Colors.white),
           width: 1.0,
         ),
         boxShadow: selected
@@ -66,7 +54,7 @@ class GlassChip extends StatelessWidget {
               ]
             : const [
                 BoxShadow(
-                  color: Color.fromRGBO(30, 70, 150, 0.08),
+                  color: Color.fromRGBO(0, 78, 40, 0.07),
                   blurRadius: 8,
                   offset: Offset(0, 3),
                 ),
@@ -79,7 +67,9 @@ class GlassChip extends StatelessWidget {
             Icon(
               icon,
               size: 16,
-              color: selected ? primary : DashboardV2Tokens.subtitleText(context),
+              color: selected
+                  ? primary
+                  : DashboardV2Tokens.subtitleText(context),
             ),
             const SizedBox(width: 6),
           ],
@@ -91,7 +81,9 @@ class GlassChip extends StatelessWidget {
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: selected ? FontWeight.bold : FontWeight.w600,
-                color: selected ? primary : DashboardV2Tokens.primaryText(context),
+                color: selected
+                    ? primary
+                    : DashboardV2Tokens.primaryText(context),
               ),
             ),
           ),
@@ -100,10 +92,7 @@ class GlassChip extends StatelessWidget {
     );
 
     if (onSelected == null) {
-      return Semantics(
-        label: label,
-        child: pill,
-      );
+      return Semantics(label: label, child: pill);
     }
 
     return Semantics(
@@ -121,10 +110,7 @@ class GlassChip extends StatelessWidget {
             },
             child: ConstrainedBox(
               constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-              child: Center(
-                widthFactor: 1.0,
-                child: pill,
-              ),
+              child: Center(widthFactor: 1.0, child: pill),
             ),
           ),
         ),

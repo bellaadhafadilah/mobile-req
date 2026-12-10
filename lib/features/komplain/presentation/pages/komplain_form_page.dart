@@ -10,8 +10,12 @@ import 'package:req_rsab/core/ui/shell/glass_scaffold.dart';
 import 'package:req_rsab/core/ui/tokens/liquid_glass_tokens.dart';
 import 'package:req_rsab/services/api_service.dart';
 
+typedef ReporterProfileLoader = Future<PelaporProfile> Function();
+
 class KomplainFormPage extends StatefulWidget {
-  const KomplainFormPage({super.key});
+  const KomplainFormPage({super.key, this.profileLoader});
+
+  final ReporterProfileLoader? profileLoader;
 
   @override
   State<KomplainFormPage> createState() => _KomplainFormPageState();
@@ -31,6 +35,8 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
   final TextEditingController captchaController = TextEditingController();
 
   String selectedJenisPelapor = 'Internal';
+  bool _jenisPelaporChanged = false;
+  String? _profileLoadError;
   String? selectedKategori;
   bool _isLoading = false;
   double _captchaTurns = 0;
@@ -40,22 +46,22 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
     {
       'name': 'Hardware',
       'icon': Icons.desktop_windows_rounded,
-      'color': const Color(0xFF0284C7),
+      'color': LiquidGlassTokens.primaryBlue,
     },
     {
       'name': 'Jaringan',
       'icon': Icons.wifi_tethering_rounded,
-      'color': const Color(0xFF0D9488),
+      'color': LiquidGlassTokens.accentCyan,
     },
     {
       'name': 'Software',
       'icon': Icons.laptop_chromebook_rounded,
-      'color': const Color(0xFF6366F1),
+      'color': LiquidGlassTokens.brandTurquoise,
     },
     {
       'name': 'Sistem Aplikasi',
       'icon': Icons.apps_rounded,
-      'color': const Color(0xFFD97706),
+      'color': LiquidGlassTokens.brandLimeDeep,
     },
   ];
 
@@ -63,6 +69,51 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
   void initState() {
     super.initState();
     generateCaptcha();
+    _loadReporterProfile();
+  }
+
+  Future<void> _loadReporterProfile() async {
+    try {
+      final profile =
+          await (widget.profileLoader?.call() ??
+              ApiService.instance.getProfile());
+      if (!mounted) return;
+
+      setState(() {
+        if (unitKerjaController.text.trim().isEmpty) {
+          unitKerjaController.text = profile.unitKerja;
+        }
+        if (ruanganController.text.trim().isEmpty) {
+          ruanganController.text = profile.ruangan;
+        }
+        if (namaPelaporController.text.trim().isEmpty) {
+          namaPelaporController.text = profile.name;
+        }
+        if (noTeleponController.text.trim().isEmpty) {
+          noTeleponController.text = profile.noTelepon;
+        }
+        if (extensionController.text.trim().isEmpty) {
+          extensionController.text = profile.extension;
+        }
+        if (!_jenisPelaporChanged && profile.jenisPelapor != null) {
+          selectedJenisPelapor = profile.jenisPelapor == 'internal'
+              ? 'Internal'
+              : 'External';
+        }
+      });
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _profileLoadError =
+            'Data profil tidak dapat dimuat otomatis. Isi data secara manual. ${error.message}';
+      });
+    } on FormatException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _profileLoadError =
+            'Data profil tidak dapat dimuat otomatis. Isi data secara manual. ${error.message}';
+      });
+    }
   }
 
   void generateCaptcha({bool animate = false}) {
@@ -175,9 +226,7 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                     'Simpan nomor tiket untuk cek status komplain.',
                     style: TextStyle(
                       fontSize: 11,
-                      color: Theme.of(context)
-                          .colorScheme
-                          .onSurface
+                      color: Theme.of(context).colorScheme.onSurface
                           .withValues(alpha: 0.6),
                     ),
                   ),
@@ -190,7 +239,7 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
           GlassButton(
             onPressed: () {
               Navigator.pop(context);
-              Navigator.pop(context);
+              Navigator.pop(context, result.ticketNo);
             },
             label: 'OK',
           ),
@@ -230,9 +279,7 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
     final accent = DashboardV2Tokens.primaryIcon(context);
 
     return GlassScaffold(
-      appBar: const GlassAppBar(
-        title: Text('Buat Komplain Baru'),
-      ),
+      appBar: const GlassAppBar(title: Text('Buat Komplain Baru')),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
@@ -312,6 +359,32 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        if (_profileLoadError != null) ...[
+                          Container(
+                            width: double.infinity,
+                            margin: const EdgeInsets.only(bottom: 16),
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: const Color(
+                                0xFFB91C1C,
+                              ).withValues(alpha: 0.08),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: const Color(
+                                  0xFFB91C1C,
+                                ).withValues(alpha: 0.18),
+                              ),
+                            ),
+                            child: Text(
+                              _profileLoadError!,
+                              style: const TextStyle(
+                                color: Color(0xFFB91C1C),
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
+                        ],
+
                         // 1. Jenis Pelapor
                         buildLabel('Jenis Pelapor'),
                         Wrap(
@@ -335,8 +408,9 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                               LiquidFocusGlow(
                                 child: TextFormField(
                                   controller: unitKerjaController,
-                                  decoration:
-                                      inputDecoration('Masukkan unit kerja'),
+                                  decoration: inputDecoration(
+                                    'Masukkan unit kerja',
+                                  ),
                                   validator: (value) {
                                     if (selectedJenisPelapor == 'Internal' &&
                                         (value == null ||
@@ -356,7 +430,9 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                         LiquidFocusGlow(
                           child: TextFormField(
                             controller: ruanganController,
-                            decoration: inputDecoration('Masukkan nama ruangan'),
+                            decoration: inputDecoration(
+                              'Masukkan nama ruangan',
+                            ),
                             validator: (value) {
                               if (value == null || value.trim().isEmpty) {
                                 return 'Ruangan wajib diisi';
@@ -370,8 +446,11 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                         buildLabel('Nama Pelapor'),
                         LiquidFocusGlow(
                           child: TextFormField(
+                            key: const ValueKey('complaint-reporter-name'),
                             controller: namaPelaporController,
-                            decoration: inputDecoration('Masukkan nama pelapor'),
+                            decoration: inputDecoration(
+                              'Masukkan nama pelapor',
+                            ),
                             validator: (value) {
                               if (value == null || value.trim().isEmpty) {
                                 return 'Nama pelapor wajib diisi';
@@ -424,37 +503,18 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                                         ? accent.withValues(
                                             alpha: isDark ? 0.22 : 0.12,
                                           )
-                                        : null,
-                                    gradient: isSelected
-                                        ? null
-                                        : LinearGradient(
-                                            begin: Alignment.topLeft,
-                                            end: Alignment.bottomRight,
-                                            colors: isDark
-                                                ? [
-                                                    Colors.white.withValues(
-                                                      alpha: 0.12,
-                                                    ),
-                                                    Colors.white.withValues(
-                                                      alpha: 0.05,
-                                                    ),
-                                                  ]
-                                                : [
-                                                    Colors.white.withValues(
-                                                      alpha: 0.90,
-                                                    ),
-                                                    Colors.white.withValues(
-                                                      alpha: 0.56,
-                                                    ),
-                                                  ],
-                                          ),
+                                        : isDark
+                                        ? LiquidGlassTokens.surfaceSolidDark
+                                              .withValues(alpha: 0.82)
+                                        : Colors.white.withValues(alpha: 0.82),
                                     borderRadius: BorderRadius.circular(16),
                                     border: Border.all(
                                       color: isSelected
                                           ? accent
                                           : (isDark
-                                              ? Colors.white
-                                                  .withValues(alpha: 0.20)
+                                                ? Colors.white.withValues(
+                                                    alpha: 0.20,
+                                                  )
                                               : Colors.white),
                                       width: isSelected ? 1.5 : 1.0,
                                     ),
@@ -468,9 +528,9 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                                       else
                                         const BoxShadow(
                                           color: Color.fromRGBO(
-                                            30,
-                                            70,
-                                            150,
+                                            0,
+                                            76,
+                                            108,
                                             0.07,
                                           ),
                                           blurRadius: 8,
@@ -496,8 +556,9 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                                       Icon(
                                         item['icon'],
                                         size: 18,
-                                        color:
-                                            isSelected ? accent : item['color'],
+                                        color: isSelected
+                                            ? accent
+                                            : item['color'],
                                       ),
                                       const SizedBox(width: 6),
                                       Expanded(
@@ -600,8 +661,9 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                         LiquidFocusGlow(
                           child: TextFormField(
                             controller: judulKerusakanController,
-                            decoration:
-                                inputDecoration('masukan judul kerusakan'),
+                            decoration: inputDecoration(
+                              'masukan judul kerusakan',
+                            ),
                             validator: (value) {
                               if (value == null || value.trim().isEmpty) {
                                 return 'Judul kerusakan wajib diisi';
@@ -657,10 +719,13 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                                 MediaQuery.textScalerOf(context).scale(14) > 18;
                             final captchaDisplay = Container(
                               constraints: const BoxConstraints(minHeight: 48),
-                              padding: const EdgeInsets.only(left: 14, right: 4),
+                              padding: const EdgeInsets.only(
+                                left: 14,
+                                right: 4,
+                              ),
                               decoration: BoxDecoration(
                                 color: isDark
-                                    ? const Color(0xFF131A29)
+                                    ? LiquidGlassTokens.surfaceSolidDark
                                         .withValues(alpha: 0.78)
                                     : Colors.white.withValues(alpha: 0.84),
                                 borderRadius: BorderRadius.circular(16),
@@ -702,8 +767,9 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                                             LiquidHaptics.selection();
                                             generateCaptcha(animate: true);
                                           },
-                                          borderRadius:
-                                              BorderRadius.circular(24),
+                                          borderRadius: BorderRadius.circular(
+                                            24,
+                                          ),
                                           child: ConstrainedBox(
                                             constraints: const BoxConstraints(
                                               minWidth: 48,
@@ -824,10 +890,7 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
     return LiquidTapScale(
       child: InkWell(
         onTap: () {
-          LiquidHaptics.selection();
-          setState(() {
-            selectedJenisPelapor = value;
-          });
+          _selectReporterType(value);
         },
         borderRadius: BorderRadius.circular(16),
         child: AnimatedContainer(
@@ -864,10 +927,7 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                 materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 onChanged: (val) {
                   if (val != null) {
-                    LiquidHaptics.selection();
-                    setState(() {
-                      selectedJenisPelapor = val;
-                    });
+                    _selectReporterType(val);
                   }
                 },
               ),
@@ -887,6 +947,14 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
         ),
       ),
     );
+  }
+
+  void _selectReporterType(String value) {
+    LiquidHaptics.selection();
+    setState(() {
+      selectedJenisPelapor = value;
+      _jenisPelaporChanged = true;
+    });
   }
 
   // Widget Label Field dengan Tanda Bintang Merah (*)
@@ -928,7 +996,7 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
       isDense: true,
       filled: true,
       fillColor: isDark
-          ? const Color(0xFF131A29).withValues(alpha: 0.78)
+          ? LiquidGlassTokens.surfaceSolidDark.withValues(alpha: 0.78)
           : Colors.white.withValues(alpha: 0.86),
       border: OutlineInputBorder(
         borderRadius: radius,
@@ -955,17 +1023,11 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
       ),
       errorBorder: const OutlineInputBorder(
         borderRadius: radius,
-        borderSide: BorderSide(
-          color: LiquidGlassTokens.accentRed,
-          width: 1,
-        ),
+        borderSide: BorderSide(color: LiquidGlassTokens.accentRed, width: 1),
       ),
       focusedErrorBorder: const OutlineInputBorder(
         borderRadius: radius,
-        borderSide: BorderSide(
-          color: LiquidGlassTokens.accentRed,
-          width: 1.6,
-        ),
+        borderSide: BorderSide(color: LiquidGlassTokens.accentRed, width: 1.6),
       ),
     );
   }

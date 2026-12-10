@@ -18,11 +18,13 @@ import '../core/network/api_client.dart';
 import '../features/admin/data/admin_monitoring_repository.dart';
 import '../features/admin/data/admin_repository.dart';
 import '../features/auth/data/auth_repository.dart';
+import '../features/technician/data/technician_repository.dart';
 
 export '../core/network/api_client.dart';
 export '../features/admin/data/admin_monitoring_repository.dart';
 export '../features/admin/data/admin_repository.dart';
 export '../features/auth/data/auth_repository.dart';
+export '../features/technician/data/technician_repository.dart';
 
 // ------------------------------------------------------------------
 // MODEL — hasil tiket setelah submit permintaan / komplain
@@ -64,6 +66,102 @@ class KomplainListResult {
   const KomplainListResult({required this.items, required this.meta});
   final List<KomplainItem> items;
   final Map<String, dynamic> meta; // current_page, last_page, total, dll.
+}
+
+class MyTicketsResult {
+  const MyTicketsResult({required this.tickets, required this.summary});
+
+  final List<Map<String, dynamic>> tickets;
+  final Map<String, dynamic> summary;
+
+  factory MyTicketsResult.fromResponse(Map<String, dynamic> response) {
+    final data = response['data'];
+    if (data is List) {
+      return MyTicketsResult(
+        tickets: _ticketMaps(data),
+        summary: _mapValue(response['meta']) ?? const {},
+      );
+    }
+    if (data is! Map) {
+      throw const FormatException('Respons daftar tiket tidak valid.');
+    }
+
+    final payload = Map<String, dynamic>.from(data);
+    for (final key in const ['tickets', 'items', 'data']) {
+      final value = payload[key];
+      if (value is List) {
+        return MyTicketsResult(
+          tickets: _ticketMaps(value),
+          summary:
+              _mapValue(payload['summary']) ??
+              _mapValue(response['meta']) ??
+              _inlineTicketSummary(payload),
+        );
+      }
+    }
+
+    final tickets = <Map<String, dynamic>>[];
+    var foundTicketList = false;
+    for (final key in const ['komplains', 'komplain']) {
+      final value = payload[key];
+      if (value is List) {
+        foundTicketList = true;
+        tickets.addAll(_ticketMaps(value, defaultType: 'Komplain'));
+      }
+    }
+    for (final key in const ['permintaans', 'permintaan']) {
+      final value = payload[key];
+      if (value is List) {
+        foundTicketList = true;
+        tickets.addAll(_ticketMaps(value, defaultType: 'Permintaan'));
+      }
+    }
+    if (!foundTicketList) {
+      throw const FormatException('Daftar tiket tidak ditemukan pada respons.');
+    }
+
+    return MyTicketsResult(
+      tickets: tickets,
+      summary:
+          _mapValue(payload['summary']) ??
+          _mapValue(response['meta']) ??
+          _inlineTicketSummary(payload),
+    );
+  }
+
+  static List<Map<String, dynamic>> _ticketMaps(
+    List<dynamic> values, {
+    String? defaultType,
+  }) {
+    return values.map((value) {
+      if (value is! Map) {
+        throw const FormatException('Format item tiket tidak valid.');
+      }
+      final item = Map<String, dynamic>.from(value);
+      if (defaultType != null &&
+          !item.containsKey('type') &&
+          !item.containsKey('ticket_type') &&
+          !item.containsKey('jenis_tiket') &&
+          !item.containsKey('jenis')) {
+        item['ticket_type'] = defaultType;
+      }
+      return item;
+    }).toList();
+  }
+
+  static Map<String, dynamic>? _mapValue(Object? value) =>
+      value is Map ? Map<String, dynamic>.from(value) : null;
+
+  static Map<String, dynamic> _inlineTicketSummary(
+    Map<String, dynamic> payload,
+  ) {
+    return {
+      if (payload.containsKey('needs_rating'))
+        'needs_rating': payload['needs_rating'],
+      if (payload.containsKey('in_progress'))
+        'in_progress': payload['in_progress'],
+    };
+  }
 }
 
 // ------------------------------------------------------------------
@@ -114,6 +212,7 @@ class ApiService {
     auth = AuthRepository(_api);
     admin = AdminRepository(_api);
     monitoring = AdminMonitoringRepository(_api);
+    technician = TechnicianRepository(_api);
   }
 
   static final ApiService instance = ApiService._();
@@ -132,6 +231,7 @@ class ApiService {
   late final AuthRepository auth;
   late final AdminRepository admin;
   late final AdminMonitoringRepository monitoring;
+  late final TechnicianRepository technician;
 
   // ----------------------------------------------------------------
   // HEALTH — ping untuk cek koneksi ke backend
@@ -415,6 +515,21 @@ class ApiService {
     );
   }
 
+  /// Ambil tiket yang dimiliki oleh pelapor yang sedang login.
+  Future<MyTicketsResult> getMyTickets({
+    int? statusId,
+    int page = 1,
+    int perPage = 50,
+  }) async {
+    final query = <String, String>{
+      'page': page.toString(),
+      'per_page': perPage.toString(),
+      if (statusId != null) 'status_id': statusId.toString(),
+    };
+    final response = await _api.get('my/tickets', query: query);
+    return MyTicketsResult.fromResponse(response);
+  }
+
   /// Cek status tiket komplain berdasarkan nomor tiket.
   Future<TicketDetail> getKomplainStatus(String ticketNo) async {
     final res = await _api.get(
@@ -463,6 +578,46 @@ class ApiService {
     required String password,
   }) => auth.login(username: username, password: password);
 
+  Future<PelaporProfile> getProfile() => auth.getProfile();
+
+  Future<void> updateProfile({
+    required String name,
+    required String jenisPelapor,
+    required String unitKerja,
+    required String ruangan,
+    required String noTelepon,
+    String? extension,
+  }) => auth.updateProfile(
+    name: name,
+    jenisPelapor: jenisPelapor,
+    unitKerja: unitKerja,
+    ruangan: ruangan,
+    noTelepon: noTelepon,
+    extension: extension,
+  );
+
+  Future<void> register({
+    required String name,
+    required String username,
+    required String email,
+    required String password,
+    required String jenisPelapor,
+    required String unitKerja,
+    required String ruangan,
+    required String noTelepon,
+    String? extension,
+  }) => auth.register(
+    name: name,
+    username: username,
+    email: email,
+    password: password,
+    jenisPelapor: jenisPelapor,
+    unitKerja: unitKerja,
+    ruangan: ruangan,
+    noTelepon: noTelepon,
+    extension: extension,
+  );
+
   Future<void> logout() async {
     await auth.logout();
     setAuthToken(null);
@@ -509,4 +664,53 @@ class ApiService {
 
   Future<List<Map<String, dynamic>>> getAdminAplikasi() =>
       monitoring.getAplikasi();
+
+  Future<TechnicianQueue> getTechnicianQueue() => technician.getQueue();
+
+  Future<List<TechnicianTicket>> getTechnicianHistory() =>
+      technician.getHistory();
+
+  Future<List<Map<String, dynamic>>> getTechnicianNotifications() =>
+      technician.getNotifications();
+
+  Future<Map<String, dynamic>> claimTechnicianKomplain(String ticketNo) =>
+      technician.claimKomplain(ticketNo);
+
+  Future<Map<String, dynamic>> joinTechnicianKomplain(String ticketNo) =>
+      technician.joinKomplain(ticketNo);
+
+  Future<Map<String, dynamic>> resumeTechnicianKomplain(
+    String ticketNo, {
+    String? catatan,
+  }) => technician.resumeKomplain(ticketNo, catatan: catatan);
+
+  Future<Map<String, dynamic>> startTechnicianKomplain(
+    String ticketNo, {
+    int? assignId,
+    String? catatan,
+  }) => technician.startProcessKomplain(
+    ticketNo,
+    assignId: assignId,
+    catatan: catatan,
+  );
+
+  Future<Map<String, dynamic>> cancelTechnicianKomplain(
+    String ticketNo, {
+    required String alasan,
+  }) => technician.cancelKomplain(ticketNo, alasan: alasan);
+
+  Future<Map<String, dynamic>> completeTechnicianKomplain(
+    String ticketNo, {
+    required int assignId,
+    String? catatan,
+  }) => technician.completeKomplain(
+    ticketNo,
+    assignId: assignId,
+    catatan: catatan,
+  );
+
+  Future<Map<String, dynamic>> submitTechnicianPendingNote(
+    String ticketNo, {
+    required String catatan,
+  }) => technician.submitPendingNote(ticketNo, catatan: catatan);
 }

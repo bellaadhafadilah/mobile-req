@@ -19,8 +19,8 @@ void showGlassSnackBar(
   Duration duration = const Duration(seconds: 3),
   SnackBarAction? action,
 }) {
-  final overlay = Overlay.maybeOf(context, rootOverlay: true) ??
-      Overlay.maybeOf(context);
+  final overlay =
+      Overlay.maybeOf(context, rootOverlay: true) ?? Overlay.maybeOf(context);
   if (overlay == null) return;
 
   // Tutup toast sebelumnya secara langsung agar tidak menumpuk
@@ -31,8 +31,9 @@ void showGlassSnackBar(
 
   final isDark = Theme.of(context).brightness == Brightness.dark;
   final highContrast = MediaQuery.maybeOf(context)?.highContrast ?? false;
-  final effectiveBg = backgroundColor ??
-      (isDark ? const Color(0xFF0F1D36) : const Color(0xFF093A80));
+  final effectiveBg =
+      backgroundColor ??
+      (isDark ? const Color(0xFF07522D) : LiquidGlassTokens.primaryBlue);
 
   late final OverlayEntry entry;
   entry = OverlayEntry(
@@ -155,17 +156,19 @@ class _TopGlassToastState extends State<_TopGlassToast>
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: BoxDecoration(
-              color: widget.backgroundColor
-                  .withValues(alpha: widget.highContrast ? 1.0 : 0.94),
+              color: widget.backgroundColor.withValues(
+                alpha: widget.highContrast ? 1.0 : 0.94,
+              ),
               borderRadius: LiquidGlassTokens.borderRadiusPill,
               border: Border.all(
-                color: Colors.white
-                    .withValues(alpha: widget.highContrast ? 0.9 : 0.34),
+                color: Colors.white.withValues(
+                  alpha: widget.highContrast ? 0.9 : 0.34,
+                ),
                 width: widget.highContrast ? 1.5 : 1.0,
               ),
               boxShadow: const [
                 BoxShadow(
-                  color: Color.fromRGBO(15, 41, 74, 0.28),
+                  color: Color.fromRGBO(0, 55, 80, 0.25),
                   blurRadius: 22,
                   offset: Offset(0, 8),
                 ),
@@ -232,10 +235,7 @@ class _TopGlassToastState extends State<_TopGlassToast>
       top: topInset + 12,
       left: 16,
       right: 16,
-      child: Align(
-        alignment: Alignment.topCenter,
-        child: animatedToast,
-      ),
+      child: Align(alignment: Alignment.topCenter, child: animatedToast),
     );
   }
 }

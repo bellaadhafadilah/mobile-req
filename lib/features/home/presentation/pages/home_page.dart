@@ -9,6 +9,7 @@ import 'package:req_rsab/core/ui/components/components.dart';
 import 'package:req_rsab/core/ui/shell/glass_floating_nav_bar.dart';
 import 'package:req_rsab/core/ui/tokens/liquid_glass_tokens.dart';
 import 'package:req_rsab/features/auth/presentation/pages/login_page.dart';
+import 'package:req_rsab/features/auth/presentation/pages/pelapor_profile_page.dart';
 import 'package:req_rsab/features/dashboard_req/presentation/pages/dashboard_req_page.dart';
 import 'package:req_rsab/features/komplain/presentation/pages/komplain_form_page.dart';
 import 'package:req_rsab/features/permintaan/presentation/pages/request_form_page.dart';
@@ -94,18 +95,17 @@ class _HomePageState extends State<HomePage> {
       _currentNavIndex = navIndex;
       _isNavVisible = true;
     });
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (context) => page),
-    ).then((_) {
-      if (mounted) {
-        setState(() {
-          _currentNavIndex = 0;
-          _isNavVisible = true;
-        });
-        _loadLiveSummary();
-      }
-    });
+    Navigator.push(context, MaterialPageRoute(builder: (context) => page)).then(
+      (_) {
+        if (mounted) {
+          setState(() {
+            _currentNavIndex = 0;
+            _isNavVisible = true;
+          });
+          _loadLiveSummary();
+        }
+      },
+    );
   }
 
   @override
@@ -230,6 +230,49 @@ class _HomePageState extends State<HomePage> {
                         ),
                       ),
                       const SizedBox(width: 12),
+                      IconButton(
+                        key: const ValueKey('reporter-profile-button'),
+                        tooltip: 'Profil',
+                        constraints: const BoxConstraints.tightFor(
+                          width: 48,
+                          height: 48,
+                        ),
+                        padding: EdgeInsets.zero,
+                        onPressed: () {
+                          LiquidHaptics.tap();
+                          Navigator.of(context).push<void>(
+                            MaterialPageRoute(
+                              builder: (_) => const PelaporProfilePage(),
+                            ),
+                          );
+                        },
+                        icon: Container(
+                          width: 48,
+                          height: 48,
+                          decoration: BoxDecoration(
+                            color: isDark
+                                ? Colors.white.withValues(alpha: 0.10)
+                                : Colors.white.withValues(alpha: 0.88),
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: isDark
+                                  ? Colors.white.withValues(alpha: 0.22)
+                                  : Colors.white.withValues(alpha: 0.94),
+                            ),
+                            boxShadow: const [
+                              DashboardV2Tokens.logoCapsuleShadow,
+                            ],
+                          ),
+                          child: Icon(
+                            Icons.person_outline_rounded,
+                            size: 21,
+                            color: isDark
+                                ? Colors.white
+                                : DashboardV2Tokens.textPrimary,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
                       GlassSurface(
                         variant: GlassSurfaceVariant.frosted,
                         tier: GlassSurfaceTier.premium,
@@ -247,9 +290,10 @@ class _HomePageState extends State<HomePage> {
 
                           final router = GoRouter.maybeOf(context);
                           if (router != null) {
-                            ProviderScope.containerOf(context, listen: false)
-                                .read(authSessionProvider.notifier)
-                                .signOut();
+                            ProviderScope.containerOf(
+                              context,
+                              listen: false,
+                            ).read(authSessionProvider.notifier).signOut();
                             router.go(AppRoutes.login);
                             return;
                           }
@@ -509,10 +553,13 @@ class _HomePageState extends State<HomePage> {
                                         vertical: 2,
                                       ),
                                       decoration: BoxDecoration(
-                                        color: (ticket.jenis == 'Komplain'
-                                                ? LiquidGlassTokens.accentOrange
-                                                : LiquidGlassTokens.primaryBlue)
-                                            .withValues(alpha: 0.14),
+                                        color:
+                                            (ticket.jenis == 'Komplain'
+                                                    ? LiquidGlassTokens
+                                                          .accentOrange
+                                                    : LiquidGlassTokens
+                                                          .primaryBlue)
+                                                .withValues(alpha: 0.14),
                                         borderRadius: BorderRadius.circular(8),
                                       ),
                                       child: Text(

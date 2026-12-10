@@ -5,6 +5,7 @@ import 'package:req_rsab/core/ui/components/components.dart';
 import 'package:req_rsab/core/ui/glass/liquid_glass_surface.dart';
 import 'package:req_rsab/core/ui/shell/glass_app_bar.dart';
 import 'package:req_rsab/core/ui/shell/glass_scaffold.dart';
+import 'package:req_rsab/core/ui/tokens/liquid_glass_tokens.dart';
 import 'package:req_rsab/services/api_service.dart';
 
 class CekStatusPage extends StatefulWidget {
@@ -131,19 +132,9 @@ class _CekStatusPageState extends State<CekStatusPage> {
                               height: 48,
                               decoration: BoxDecoration(
                                 borderRadius: BorderRadius.circular(15),
-                                gradient: LinearGradient(
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                  colors: isDark
-                                      ? [
-                                          Colors.white.withValues(alpha: 0.16),
-                                          Colors.white.withValues(alpha: 0.06),
-                                        ]
-                                      : [
-                                          Colors.white.withValues(alpha: 0.96),
-                                          Colors.white.withValues(alpha: 0.55),
-                                        ],
-                                ),
+                                color: isDark
+                                    ? LiquidGlassTokens.surfaceSolidDark
+                                    : Colors.white.withValues(alpha: 0.82),
                                 border: Border.all(
                                   color: isDark
                                       ? Colors.white.withValues(alpha: 0.24)
@@ -154,7 +145,7 @@ class _CekStatusPageState extends State<CekStatusPage> {
                                   BoxShadow(
                                     offset: Offset(0, 4),
                                     blurRadius: 12,
-                                    color: Color.fromRGBO(30, 70, 150, 0.10),
+                                    color: Color.fromRGBO(0, 78, 40, 0.10),
                                   ),
                                 ],
                               ),
@@ -203,8 +194,8 @@ class _CekStatusPageState extends State<CekStatusPage> {
                         // Input & Submit Button
                         LayoutBuilder(
                           builder: (context, constraints) {
-                            final largeText = MediaQuery.textScalerOf(context)
-                                    .scale(14) >
+                            final largeText =
+                                MediaQuery.textScalerOf(context).scale(14) >
                                 16.8;
                             if (constraints.maxWidth < 340 || largeText) {
                               return Column(
@@ -250,9 +241,7 @@ class _CekStatusPageState extends State<CekStatusPage> {
                             padding: const EdgeInsets.only(top: 20),
                             child: buildTrackingResultCard(),
                           )
-                        : const SizedBox.shrink(
-                            key: ValueKey('tracking-idle'),
-                          ),
+                    : const SizedBox.shrink(key: ValueKey('tracking-idle')),
               ),
 
               const SizedBox(height: 28),
@@ -313,10 +302,11 @@ class _CekStatusPageState extends State<CekStatusPage> {
     final accent = DashboardV2Tokens.primaryIcon(context);
     final statusText = isDummy
         ? 'Sedang Diproses'
-        : _ticketValue(
-            const ['status', 'status_name', 'nama_status'],
-            'Status tidak tersedia',
-          );
+        : _ticketValue(const [
+            'status',
+            'status_name',
+            'nama_status',
+          ], 'Status tidak tersedia');
 
     return GlassCard(
       quality: GlassQuality.fallback,
@@ -374,8 +364,11 @@ class _CekStatusPageState extends State<CekStatusPage> {
             'Tanggal Pengajuan',
             isDummy
                 ? '20-11-2026'
-                : _ticketValue(
-                    const ['created_at', 'tanggal', 'tanggal_pengajuan']),
+                : _ticketValue(const [
+                    'created_at',
+                    'tanggal',
+                    'tanggal_pengajuan',
+                  ]),
           ),
           const SizedBox(height: 12),
           buildInfoRow(
@@ -416,11 +409,7 @@ class _CekStatusPageState extends State<CekStatusPage> {
             const SizedBox(height: 16),
             Row(
               children: [
-                Icon(
-                  Icons.history_rounded,
-                  size: 18,
-                  color: accent,
-                ),
+                Icon(Icons.history_rounded, size: 18, color: accent),
                 const SizedBox(width: 8),
                 Text(
                   'Histori Tiket',
@@ -434,7 +423,8 @@ class _CekStatusPageState extends State<CekStatusPage> {
             const SizedBox(height: 12),
             ...ticketDetail!.history.asMap().entries.map((entry) {
               final item = entry.value;
-              final status = item['status'] ??
+              final status =
+                  item['status'] ??
                   item['status_name'] ??
                   item['nama_status'] ??
                   'Pembaruan';
@@ -447,12 +437,14 @@ class _CekStatusPageState extends State<CekStatusPage> {
                   margin: const EdgeInsets.only(bottom: 8),
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: (isDark ? Colors.white : Colors.white)
-                        .withValues(alpha: isDark ? 0.08 : 0.72),
+                    color: (isDark ? Colors.white : Colors.white).withValues(
+                      alpha: isDark ? 0.08 : 0.72,
+                    ),
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(
-                      color: (isDark ? Colors.white : Colors.white)
-                          .withValues(alpha: isDark ? 0.16 : 0.90),
+                      color: (isDark ? Colors.white : Colors.white).withValues(
+                        alpha: isDark ? 0.16 : 0.90,
+                      ),
                     ),
                   ),
                   child: Row(
@@ -504,7 +496,9 @@ class _CekStatusPageState extends State<CekStatusPage> {
                                 note.toString(),
                                 style: TextStyle(
                                   fontSize: 12,
-                                  color: DashboardV2Tokens.subtitleText(context),
+                                  color: DashboardV2Tokens.subtitleText(
+                                    context,
+                                  ),
                                 ),
                               ),
                             ],
@@ -541,19 +535,9 @@ class _CekStatusPageState extends State<CekStatusPage> {
           height: 36,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(11),
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: isDark
-                  ? [
-                      Colors.white.withValues(alpha: 0.14),
-                      Colors.white.withValues(alpha: 0.06),
-                    ]
-                  : [
-                      Colors.white.withValues(alpha: 0.96),
-                      Colors.white.withValues(alpha: 0.58),
-                    ],
-            ),
+            color: isDark
+                ? LiquidGlassTokens.surfaceSolidDark
+                : Colors.white.withValues(alpha: 0.82),
             border: Border.all(
               color: isDark
                   ? Colors.white.withValues(alpha: 0.20)
@@ -563,7 +547,7 @@ class _CekStatusPageState extends State<CekStatusPage> {
               BoxShadow(
                 offset: Offset(0, 3),
                 blurRadius: 8,
-                color: Color.fromRGBO(30, 70, 150, 0.08),
+                color: Color.fromRGBO(0, 78, 40, 0.08),
               ),
             ],
           ),

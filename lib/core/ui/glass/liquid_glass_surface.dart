@@ -1,5 +1,7 @@
 import 'dart:ui';
+
 import 'package:flutter/material.dart';
+
 import '../tokens/liquid_glass_tokens.dart';
 
 /// Tingkat kualitas rendering glass
@@ -14,8 +16,8 @@ enum GlassQuality {
   fallback,
 }
 
-/// Widget permukaan Liquid Glass dengan refraksi blur, 1px specular gradient
-/// highlight di tepi, dan isolasi [RepaintBoundary].
+/// Widget permukaan glass dengan refraksi blur, border solid, dan isolasi
+/// [RepaintBoundary].
 class LiquidGlassSurface extends StatelessWidget {
   const LiquidGlassSurface({
     super.key,
@@ -23,7 +25,6 @@ class LiquidGlassSurface extends StatelessWidget {
     this.borderRadius,
     this.quality = GlassQuality.standard,
     this.tint,
-    this.borderGradient,
     this.borderColor,
     this.borderWidth = 1.0,
     this.padding,
@@ -38,7 +39,6 @@ class LiquidGlassSurface extends StatelessWidget {
   final BorderRadius? borderRadius;
   final GlassQuality quality;
   final Color? tint;
-  final Gradient? borderGradient;
   final Color? borderColor;
   final double borderWidth;
   final EdgeInsetsGeometry? padding;
@@ -81,29 +81,25 @@ class LiquidGlassSurface extends StatelessWidget {
           : LiquidGlassTokens.glassFillLight;
     }
 
-    // Border highlight gradient atau border kontras tinggi untuk solid mode
-    final Gradient effectiveBorderGradient = borderGradient ??
-        LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: isDark
-              ? LiquidGlassTokens.borderGradientDark
-              : LiquidGlassTokens.borderGradientLight,
-        );
+    final double effectiveBorderWidth = highContrast && borderWidth < 1.5
+        ? 1.5
+        : borderWidth;
 
-    final double effectiveBorderWidth =
-        highContrast && borderWidth < 1.5 ? 1.5 : borderWidth;
-
-    final Color? effectiveBorderColor;
+    final Color effectiveBorderColor;
     if (highContrast) {
-      effectiveBorderColor = borderColor ??
+      effectiveBorderColor =
+          borderColor ??
           (isDark ? Colors.white : LiquidGlassTokens.textPrimaryLight);
-    } else if (preferSolid && borderColor == null && borderGradient == null) {
+    } else if (preferSolid && borderColor == null) {
       effectiveBorderColor = isDark
           ? Colors.white.withValues(alpha: 0.14)
           : LiquidGlassTokens.textPrimaryLight.withValues(alpha: 0.10);
     } else {
-      effectiveBorderColor = borderColor;
+      effectiveBorderColor =
+          borderColor ??
+          (isDark
+              ? Colors.white.withValues(alpha: 0.22)
+              : Colors.white.withValues(alpha: 0.72));
     }
 
     final double blurSigma = switch (quality) {
@@ -150,7 +146,6 @@ class LiquidGlassSurface extends StatelessWidget {
         child: CustomPaint(
           foregroundPainter: _GlassBorderPainter(
             borderRadius: effectiveRadius,
-            gradient: effectiveBorderGradient,
             color: effectiveBorderColor,
             borderWidth: effectiveBorderWidth,
           ),
@@ -164,18 +159,16 @@ class LiquidGlassSurface extends StatelessWidget {
   }
 }
 
-/// Painter kustom untuk menggambar border gradient 1px presisi di sekeliling radius
+/// Painter kustom untuk menggambar border solid presisi di sekeliling radius.
 class _GlassBorderPainter extends CustomPainter {
   const _GlassBorderPainter({
     required this.borderRadius,
-    required this.gradient,
-    this.color,
+    required this.color,
     required this.borderWidth,
   });
 
   final BorderRadius borderRadius;
-  final Gradient gradient;
-  final Color? color;
+  final Color color;
   final double borderWidth;
 
   @override
@@ -187,13 +180,8 @@ class _GlassBorderPainter extends CustomPainter {
 
     final paint = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = borderWidth;
-
-    if (color != null) {
-      paint.color = color!;
-    } else {
-      paint.shader = gradient.createShader(rect);
-    }
+      ..strokeWidth = borderWidth
+      ..color = color;
 
     canvas.drawRRect(rrect, paint);
   }
@@ -202,7 +190,6 @@ class _GlassBorderPainter extends CustomPainter {
   bool shouldRepaint(covariant _GlassBorderPainter oldDelegate) {
     return oldDelegate.borderRadius != borderRadius ||
         oldDelegate.borderWidth != borderWidth ||
-        oldDelegate.color != color ||
-        oldDelegate.gradient != gradient;
+        oldDelegate.color != color;
   }
 }

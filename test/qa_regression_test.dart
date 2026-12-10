@@ -7,6 +7,18 @@ import 'package:req_rsab/main.dart';
 import 'package:req_rsab/features/komplain/presentation/pages/komplain_form_page.dart';
 import 'package:req_rsab/features/permintaan/presentation/pages/request_form_page.dart';
 import 'package:req_rsab/features/home/presentation/pages/home_page.dart';
+import 'package:req_rsab/services/api_service.dart';
+
+Future<PelaporProfile> _emptyReporterProfile() async => const PelaporProfile(
+  name: '',
+  username: '',
+  email: '',
+  jenisPelapor: null,
+  unitKerja: '',
+  ruangan: '',
+  noTelepon: '',
+  extension: '',
+);
 
 void main() {
   testWidgets(
@@ -173,7 +185,7 @@ void main() {
           theme: LiquidGlassTheme.light(),
           darkTheme: LiquidGlassTheme.dark(),
           themeMode: ThemeMode.dark,
-          home: const KomplainFormPage(),
+          home: KomplainFormPage(profileLoader: _emptyReporterProfile),
         ),
       );
       await tester.pump(const Duration(milliseconds: 350));

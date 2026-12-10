@@ -87,14 +87,16 @@ class AppGlassNavBarStyle {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     if (isDark) {
       return AppGlassNavBarStyle(
-        fillTopColor: const Color(0xCC16243D),
-        fillBottomColor: const Color(0xB30F1B30),
+        fillTopColor: const Color(0xCC142536),
+        fillBottomColor: const Color(0xB3101F2D),
         borderColor: Colors.white.withValues(alpha: 0.22),
         shadowColor: Colors.black.withValues(alpha: 0.40),
-        selectedPillTopColor: Colors.white.withValues(alpha: 0.22),
-        selectedPillBottomColor: Colors.white.withValues(alpha: 0.11),
-        selectedPillBorderColor: Colors.white.withValues(alpha: 0.34),
-        selectedForegroundColor: DashboardV2Tokens.iconPrimaryDark,
+        selectedPillTopColor: LiquidGlassTokens.brandTurquoiseMedium,
+        selectedPillBottomColor: LiquidGlassTokens.brandTurquoiseMedium,
+        selectedPillBorderColor: LiquidGlassTokens.brandLime.withValues(
+          alpha: 0.72,
+        ),
+        selectedForegroundColor: DashboardV2Tokens.textPrimary,
         unselectedForegroundColor: DashboardV2Tokens.textSubtitleDark,
       );
     }
@@ -103,11 +105,13 @@ class AppGlassNavBarStyle {
       fillTopColor: Colors.white.withValues(alpha: 0.72),
       fillBottomColor: Colors.white.withValues(alpha: 0.46),
       borderColor: Colors.white.withValues(alpha: 0.88),
-      shadowColor: const Color.fromRGBO(30, 70, 150, 0.20),
-      selectedPillTopColor: Colors.white.withValues(alpha: 0.96),
-      selectedPillBottomColor: Colors.white.withValues(alpha: 0.64),
-      selectedPillBorderColor: Colors.white,
-      selectedForegroundColor: DashboardV2Tokens.iconPrimary,
+      shadowColor: const Color.fromRGBO(0, 78, 40, 0.18),
+      selectedPillTopColor: LiquidGlassTokens.brandTurquoiseMedium,
+      selectedPillBottomColor: LiquidGlassTokens.brandTurquoiseMedium,
+      selectedPillBorderColor: LiquidGlassTokens.brandLime.withValues(
+        alpha: 0.68,
+      ),
+      selectedForegroundColor: DashboardV2Tokens.textPrimary,
       unselectedForegroundColor: DashboardV2Tokens.textSubtitle,
     );
   }
@@ -189,13 +193,17 @@ class _AppGlassNavBarState extends State<AppGlassNavBar>
     // pasang kurva per-item di dalam TweenSequenceItem agar aman dari assertion.
     _bounceScale = TweenSequence<double>([
       TweenSequenceItem(
-        tween: Tween<double>(begin: 1.0, end: peakScale)
-            .chain(CurveTween(curve: Curves.easeOutQuad)),
+        tween: Tween<double>(
+          begin: 1.0,
+          end: peakScale,
+        ).chain(CurveTween(curve: Curves.easeOutQuad)),
         weight: 35,
       ),
       TweenSequenceItem(
-        tween: Tween<double>(begin: peakScale, end: 1.0)
-            .chain(CurveTween(curve: Curves.easeOutBack)),
+        tween: Tween<double>(
+          begin: peakScale,
+          end: 1.0,
+        ).chain(CurveTween(curve: Curves.easeOutBack)),
         weight: 65,
       ),
     ]).animate(_bounceController);
@@ -325,7 +333,8 @@ class _AppGlassNavBarState extends State<AppGlassNavBar>
     final keyboardOpen = mq.viewInsets.bottom > 0;
     final effectiveVisible = widget.visible && !keyboardOpen;
 
-    final useFallback = AppGlassNavBar.lowEndFallbackMode ||
+    final useFallback =
+        AppGlassNavBar.lowEndFallbackMode ||
         GlassSurface.lowEndFallbackMode ||
         mq.highContrast ||
         mq.accessibleNavigation;
@@ -342,18 +351,9 @@ class _AppGlassNavBarState extends State<AppGlassNavBar>
       padding: EdgeInsets.all(style.innerPadding),
       decoration: BoxDecoration(
         borderRadius: radius,
-        gradient: useFallback
-            ? null
-            : LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [style.fillTopColor, style.fillBottomColor],
-              ),
         color: useFallback
-            ? (isDark
-                ? const Color(0xF5152036)
-                : const Color(0xF5F2F6FC))
-            : null,
+            ? (isDark ? const Color(0xF514292A) : const Color(0xF5F1F8F6))
+            : style.fillTopColor,
         border: Border.all(
           color: useFallback
               ? (isDark
@@ -390,9 +390,11 @@ class _AppGlassNavBarState extends State<AppGlassNavBar>
                     // Squash & stretch proporsional terhadap jarak perpindahan
                     final distance = (_pillTo - _pillFrom).abs();
                     final progress = _pillController.value;
-                    final midFlight =
-                        reduceMotion ? 0.0 : (4.0 * progress * (1.0 - progress));
-                    final stretch = (distance.clamp(0.0, 2.0) *
+                    final midFlight = reduceMotion
+                        ? 0.0
+                        : (4.0 * progress * (1.0 - progress));
+                    final stretch =
+                        (distance.clamp(0.0, 2.0) *
                             0.5 *
                             style.squashStretchFactor *
                             midFlight)
@@ -403,7 +405,10 @@ class _AppGlassNavBarState extends State<AppGlassNavBar>
                         visualPos * itemWidth - (pillWidth - itemWidth) / 2;
                     final clampedLeft = rawLeft.clamp(
                       0.0,
-                      (constraints.maxWidth - pillWidth).clamp(0.0, double.infinity),
+                      (constraints.maxWidth - pillWidth).clamp(
+                        0.0,
+                        double.infinity,
+                      ),
                     );
                     final squashY = 1.0 - (stretch * 0.25);
 
@@ -424,14 +429,7 @@ class _AppGlassNavBarState extends State<AppGlassNavBar>
                       borderRadius: BorderRadius.circular(
                         style.pillBorderRadius,
                       ),
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          style.selectedPillTopColor,
-                          style.selectedPillBottomColor,
-                        ],
-                      ),
+                      color: style.selectedPillTopColor,
                       border: Border.all(
                         color: style.selectedPillBorderColor,
                         width: 1.0,
@@ -448,7 +446,8 @@ class _AppGlassNavBarState extends State<AppGlassNavBar>
                     final item = widget.items[index];
                     final isSelected = index == activeIndex;
                     final isPressed = index == _pressedIndex;
-                    final semanticLabel = item.semanticLabel ??
+                    final semanticLabel =
+                        item.semanticLabel ??
                         (item.badge != null
                             ? '${item.label}, ${item.badge} notifikasi'
                             : item.label);
@@ -461,10 +460,12 @@ class _AppGlassNavBarState extends State<AppGlassNavBar>
                         child: AnimatedBuilder(
                           animation: _bounceController,
                           builder: (context, child) {
-                            final bounce =
-                                (isSelected && !reduceMotion) ? _bounceScale.value : 1.0;
-                            final press =
-                                (isPressed && !reduceMotion) ? style.pressScale : 1.0;
+                            final bounce = (isSelected && !reduceMotion)
+                                ? _bounceScale.value
+                                : 1.0;
+                            final press = (isPressed && !reduceMotion)
+                                ? style.pressScale
+                                : 1.0;
                             return Transform.scale(
                               scale: bounce * press,
                               child: child,
@@ -514,7 +515,8 @@ class _AppGlassNavBarState extends State<AppGlassNavBar>
                                               ),
                                               size: 21,
                                               color: isSelected
-                                                  ? style.selectedForegroundColor
+                                                  ? style
+                                                        .selectedForegroundColor
                                                   : style
                                                       .unselectedForegroundColor,
                                             ),

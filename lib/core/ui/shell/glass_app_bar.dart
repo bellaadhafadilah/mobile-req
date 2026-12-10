@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+
 import '../glass/glass_surface.dart';
 import '../glass/liquid_glass_surface.dart';
 import '../motion/liquid_motion.dart';
 import '../tokens/dashboard_v2_tokens.dart';
+import '../tokens/liquid_glass_tokens.dart';
 
 /// Glass AppBar modern berbasis [GlassSurface] varian `bar` (v2),
 /// lengkap dengan tombol kembali kaca bulat 48dp dan semantics header.
@@ -64,19 +66,9 @@ class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
             height: 38,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: isDark
-                    ? [
-                        Colors.white.withValues(alpha: 0.16),
-                        Colors.white.withValues(alpha: 0.08),
-                      ]
-                    : [
-                        Colors.white.withValues(alpha: 0.92),
-                        Colors.white.withValues(alpha: 0.58),
-                      ],
-              ),
+              color: isDark
+                  ? LiquidGlassTokens.surfaceSolidDark.withValues(alpha: 0.82)
+                  : Colors.white.withValues(alpha: 0.82),
               border: Border.all(
                 color: isDark
                     ? Colors.white.withValues(alpha: 0.25)
@@ -87,7 +79,7 @@ class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
                 BoxShadow(
                   offset: Offset(0, 4),
                   blurRadius: 12,
-                  color: Color.fromRGBO(30, 70, 150, 0.12),
+                  color: Color.fromRGBO(0, 78, 40, 0.10),
                 ),
               ],
             ),
@@ -146,7 +138,7 @@ class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
               BoxShadow(
                 offset: Offset(0, 6),
                 blurRadius: 20,
-                color: Color.fromRGBO(30, 70, 150, 0.08),
+                color: Color.fromRGBO(0, 78, 40, 0.07),
               ),
             ]
           : const [],
@@ -162,10 +154,7 @@ class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
                 middle: titleWidget,
                 trailing: actions == null
                     ? null
-                    : Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: actions!,
-                      ),
+                    : Row(mainAxisSize: MainAxisSize.min, children: actions!),
                 centerMiddle: centerTitle,
                 middleSpacing: NavigationToolbar.kMiddleSpacing,
               ),

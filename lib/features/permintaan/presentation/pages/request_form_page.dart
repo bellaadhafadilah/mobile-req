@@ -784,7 +784,7 @@ class _RequestFormPageState extends State<RequestFormPage> {
                               padding: const EdgeInsets.only(left: 14, right: 4),
                               decoration: BoxDecoration(
                                 color: isDark
-                                    ? const Color(0xFF131A29)
+                                    ? LiquidGlassTokens.surfaceSolidDark
                                         .withValues(alpha: 0.78)
                                     : Colors.white.withValues(alpha: 0.84),
                                 borderRadius: BorderRadius.circular(16),
@@ -968,7 +968,7 @@ class _RequestFormPageState extends State<RequestFormPage> {
       ),
       filled: true,
       fillColor: isDark
-          ? const Color(0xFF131A29).withValues(alpha: 0.78)
+          ? LiquidGlassTokens.surfaceSolidDark.withValues(alpha: 0.78)
           : Colors.white.withValues(alpha: 0.86),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       border: OutlineInputBorder(
@@ -1055,7 +1055,7 @@ class _RequestFormPageState extends State<RequestFormPage> {
                         ),
                         filled: true,
                         fillColor: isDark
-                            ? const Color(0xFF131A29).withValues(alpha: 0.78)
+                            ? LiquidGlassTokens.surfaceSolidDark.withValues(alpha: 0.78)
                             : Colors.white.withValues(alpha: 0.86),
                         contentPadding: const EdgeInsets.symmetric(
                           horizontal: 16,

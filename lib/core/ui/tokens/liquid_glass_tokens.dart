@@ -9,18 +9,23 @@ class LiquidGlassTokens {
   // ---------------------------------------------------------------------------
   // 1. BRAND & ACCENT COLORS (WCAG AA >= 4.5:1 Verified)
   // ---------------------------------------------------------------------------
-  /// RSAB Core Blue (5.80:1 on white)
-  static const Color primaryBlue = Color(0xFF0062CC);
-  static const Color primaryBlueDark = Color(0xFF4DA3FF); // 6.39:1 on #131A29
-  static const Color primaryButtonDark = Color(0xFF0066D6); // 5.56:1 w/ white
+  /// Kemenkes-inspired green, with a brighter accent for dark mode.
+  static const Color primaryBlue = Color(0xFF007A38);
+  static const Color brandTurquoiseMedium = Color(0xFF31B86B);
+  static const Color primaryBlueDark = brandTurquoiseMedium;
+  static const Color primaryButtonDark = Color(0xFF007A38);
+  static const Color brandLime = primaryBlue;
+  static const Color brandLimeDeep = Color(0xFF006B32);
 
   /// Status & Category Accents
-  static const Color accentGreen = Color(0xFF10B981);
-  static const Color accentGreenAccessible = Color(0xFF047857); // 5.48:1 w/ white
+  static const Color accentGreen = primaryBlue;
+  static const Color accentGreenAccessible = Color(
+    0xFF047857,
+  ); // 5.48:1 w/ white
   static const Color accentOrange = Color(0xFFF59E0B);
   static const Color accentPurple = Color(0xFF8B5CF6);
   static const Color accentRed = Color(0xFFDC2626); // 4.83:1 on white
-  static const Color accentCyan = Color(0xFF06B6D4);
+  static const Color accentCyan = Color(0xFF00BBCD);
 
   /// WCAG AA Semantic Text Tokens
   static const Color textPrimaryLight = Color(0xFF0F172A);
@@ -56,26 +61,27 @@ class LiquidGlassTokens {
           : primaryBlue;
 
   // ---------------------------------------------------------------------------
-  // 2. AURORA BACKDROP PALETTE
+  // 2. BRAND SUPPORT COLORS
   // ---------------------------------------------------------------------------
-  static const Color auroraBlue = Color(0xFF2563EB);
-  static const Color auroraIndigo = Color(0xFF4F46E5);
-  static const Color auroraCyan = Color(0xFF0284C7);
-  static const Color auroraPurple = Color(0xFF7C3AED);
-  static const Color auroraPink = Color(0xFFEC4899);
+  static const Color auroraBlue = brandTurquoiseMedium;
+  static const Color auroraIndigo = primaryBlue;
+  static const Color auroraCyan = brandTurquoiseMedium;
+  static const Color auroraPurple = brandLimeDeep;
+  static const Color auroraPink = brandTurquoiseMedium;
+  static const Color brandTurquoise = primaryBlue;
 
   // ---------------------------------------------------------------------------
   // 3. SURFACE & BACKGROUND TOKENS
   // ---------------------------------------------------------------------------
-  static const Color backgroundLight = Color(0xFFF6F8FC);
-  static const Color backgroundDark = Color(0xFF090D16);
+  static const Color backgroundLight = Color(0xFFF2F7FA);
+  static const Color backgroundDark = Color(0xFF0B1725);
 
   static const Color surfaceSolidLight = Color(0xFFFFFFFF);
-  static const Color surfaceSolidDark = Color(0xFF131A29);
+  static const Color surfaceSolidDark = Color(0xFF142536);
 
   /// Translucent solid fallback fills (~95%) for Reduce Transparency / GlassQuality.fallback
   static const Color fallbackFillLight = Color(0xF2FFFFFF);
-  static const Color fallbackFillDark = Color(0xF2131A29);
+  static const Color fallbackFillDark = Color(0xF2142536);
 
   // ---------------------------------------------------------------------------
   // 4. GLASS REFLECTION & SPECULAR HIGHLIGHT
@@ -85,21 +91,8 @@ class LiquidGlassTokens {
   static const Color glassFillSubtleLight = Color(0x66FFFFFF); // ~40% white
 
   /// Dark mode glass fill
-  static const Color glassFillDark = Color(0x99121B2B); // ~60% dark navy
-  static const Color glassFillSubtleDark = Color(0x66121B2B);
-
-  /// 1px Specular Border Gradient Colors
-  static const List<Color> borderGradientLight = [
-    Color(0xCCFFFFFF), // Top specular highlight (80%)
-    Color(0x40FFFFFF), // Mid fade (25%)
-    Color(0x2094A3B8), // Bottom rim (12%)
-  ];
-
-  static const List<Color> borderGradientDark = [
-    Color(0x4DFFFFFF), // Top specular highlight (30%)
-    Color(0x1FFFFFFF), // Mid fade (12%)
-    Color(0x10000000), // Bottom rim (6%)
-  ];
+  static const Color glassFillDark = Color(0x99142536); // ~60% dark navy
+  static const Color glassFillSubtleDark = Color(0x66142536);
 
   /// Outer soft diffuse shadows
   static List<BoxShadow> glassShadowLight({double elevation = 1.0}) => [

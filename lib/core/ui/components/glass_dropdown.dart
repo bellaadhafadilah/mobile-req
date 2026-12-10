@@ -7,15 +7,14 @@ import '../motion/liquid_motion.dart';
 import '../tokens/dashboard_v2_tokens.dart';
 import '../tokens/liquid_glass_tokens.dart';
 
-/// Token visual Liquid Glass v2 untuk dropdown & trigger agar tidak putih polos,
-/// punya gradasi kaca halus, border specular, warna aktif dinamis, dan tipografi
-/// IBM Plex Sans yang tegas namun profesional.
+/// Token visual Liquid Glass v2 untuk dropdown & trigger dengan warna solid,
+/// border halus, warna aktif dinamis, dan tipografi IBM Plex Sans.
 class GlassDropdownStyle {
   GlassDropdownStyle._();
 
   static const BorderRadius radius = BorderRadius.all(Radius.circular(16));
 
-  static Gradient triggerGradient(
+  static Color triggerColor(
     BuildContext context, {
     required bool isActive,
     required bool isOpen,
@@ -26,43 +25,22 @@ class GlassDropdownStyle {
     final accent = accentOverride ?? DashboardV2Tokens.primaryIcon(context);
 
     if (highContrast) {
-      final solid = isDark
+      return isDark
           ? LiquidGlassTokens.surfaceSolidDark
           : LiquidGlassTokens.surfaceSolidLight;
-      return LinearGradient(colors: [solid, solid]);
     }
 
     if (isOpen || isActive) {
-      return LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: isDark
-            ? [
-                accent.withValues(alpha: isOpen ? 0.28 : 0.20),
-                const Color(0xFF152238).withValues(alpha: 0.88),
-              ]
-            : [
-                Color.lerp(Colors.white, accent, isOpen ? 0.14 : 0.09)!
-                    .withValues(alpha: 0.94),
-                Color.lerp(const Color(0xFFEAF3FF), accent, isOpen ? 0.18 : 0.11)!
-                    .withValues(alpha: 0.88),
-              ],
+      final base = isDark ? const Color(0xFF172B3B) : const Color(0xFFE5F2F7);
+      return Color.alphaBlend(
+        accent.withValues(alpha: isOpen ? 0.24 : 0.16),
+        base,
       );
     }
 
-    return LinearGradient(
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-      colors: isDark
-          ? [
-              const Color(0xFF1A2740).withValues(alpha: 0.82),
-              const Color(0xFF11192B).withValues(alpha: 0.72),
-            ]
-          : [
-              Colors.white.withValues(alpha: 0.88),
-              const Color(0xFFEAF2FF).withValues(alpha: 0.72),
-            ],
-    );
+    return isDark
+        ? LiquidGlassTokens.surfaceSolidDark
+        : Colors.white.withValues(alpha: 0.88);
   }
 
   static Color borderColor(
@@ -110,7 +88,7 @@ class GlassDropdownStyle {
       BoxShadow(
         color: isDark
             ? Colors.black.withValues(alpha: 0.26)
-            : const Color(0xFF0F294A).withValues(alpha: 0.06),
+            : DashboardV2Tokens.iconPrimary.withValues(alpha: 0.06),
         blurRadius: 10,
         offset: const Offset(0, 3),
       ),
@@ -143,7 +121,8 @@ class GlassDropdownStyle {
   /// Pemetaan warna semantik untuk status / prioritas tiket.
   static Color? semanticStatusColor(String label) {
     final lower = label.trim().toLowerCase();
-    if (lower.contains('selesai')) return LiquidGlassTokens.accentGreenAccessible;
+    if (lower.contains('selesai'))
+      return LiquidGlassTokens.accentGreenAccessible;
     if (lower.contains('proses')) return LiquidGlassTokens.accentOrange;
     if (lower.contains('pending')) return LiquidGlassTokens.accentPurple;
     if (lower.contains('ulasan')) return LiquidGlassTokens.accentCyan;
@@ -235,8 +214,9 @@ class _GlassDropdownFieldState<T> extends State<GlassDropdownField<T>> {
   @override
   Widget build(BuildContext context) {
     final hasValue = widget.value != null;
-    final displayText =
-        hasValue ? _labelOf(widget.value as T) : (widget.hintText ?? 'Pilih');
+    final displayText = hasValue
+        ? _labelOf(widget.value as T)
+        : (widget.hintText ?? 'Pilih');
     final activeAccent = widget.isActive ? _accentOf(widget.value) : null;
     final accent = activeAccent ?? DashboardV2Tokens.primaryIcon(context);
     final duration = LiquidMotion.duration(
@@ -267,7 +247,7 @@ class _GlassDropdownFieldState<T> extends State<GlassDropdownField<T>> {
               constraints: const BoxConstraints(minHeight: 46),
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
               decoration: BoxDecoration(
-                gradient: GlassDropdownStyle.triggerGradient(
+                color: GlassDropdownStyle.triggerColor(
                   context,
                   isActive: widget.isActive,
                   isOpen: _isOpen,
@@ -306,11 +286,7 @@ class _GlassDropdownFieldState<T> extends State<GlassDropdownField<T>> {
                         ),
                         borderRadius: BorderRadius.circular(9),
                       ),
-                      child: Icon(
-                        widget.prefixIcon,
-                        size: 15,
-                        color: accent,
-                      ),
+                      child: Icon(widget.prefixIcon, size: 15, color: accent),
                     ),
                     const SizedBox(width: 8),
                   ],
@@ -324,7 +300,8 @@ class _GlassDropdownFieldState<T> extends State<GlassDropdownField<T>> {
                         return FadeTransition(
                           opacity: anim,
                           child: SlideTransition(
-                            position: Tween<Offset>(
+                            position:
+                                Tween<Offset>(
                               begin: const Offset(0, 0.18),
                               end: Offset.zero,
                             ).animate(
@@ -339,10 +316,7 @@ class _GlassDropdownFieldState<T> extends State<GlassDropdownField<T>> {
                       },
                       layoutBuilder: (currentChild, previousChildren) => Stack(
                         alignment: Alignment.centerLeft,
-                        children: [
-                          ...previousChildren,
-                          ?currentChild,
-                        ],
+                        children: [...previousChildren, ?currentChild],
                       ),
                       child: Text(
                         displayText,
@@ -430,7 +404,10 @@ class _GlassDropdownPopupRoute<T> extends PopupRoute<T> {
     final disableBlur = highContrast || GlassSurface.lowEndFallbackMode;
 
     const edgeMargin = 14.0;
-    final menuWidth = anchorRect.width.clamp(180.0, screen.width - edgeMargin * 2);
+    final menuWidth = anchorRect.width.clamp(
+      180.0,
+      screen.width - edgeMargin * 2,
+    );
     final left = anchorRect.left.clamp(
       edgeMargin,
       screen.width - menuWidth - edgeMargin,
@@ -441,13 +418,19 @@ class _GlassDropdownPopupRoute<T> extends PopupRoute<T> {
     final spaceAbove = anchorRect.top - padding.top - edgeMargin - 6;
     final openUpward = spaceBelow < 160 && spaceAbove > spaceBelow;
 
-    final availableHeight = (openUpward ? spaceAbove : spaceBelow)
-        .clamp(120.0, maxHeight);
+    final availableHeight = (openUpward ? spaceAbove : spaceBelow).clamp(
+      120.0,
+      maxHeight,
+    );
     final top = openUpward
-        ? (anchorRect.top - availableHeight - 6)
-            .clamp(padding.top + edgeMargin, screen.height - availableHeight)
-        : (anchorRect.bottom + 6)
-            .clamp(padding.top + edgeMargin, screen.height - availableHeight);
+        ? (anchorRect.top - availableHeight - 6).clamp(
+            padding.top + edgeMargin,
+            screen.height - availableHeight,
+          )
+        : (anchorRect.bottom + 6).clamp(
+            padding.top + edgeMargin,
+            screen.height - availableHeight,
+          );
 
     final curved = CurvedAnimation(
       parent: animation,
@@ -462,28 +445,11 @@ class _GlassDropdownPopupRoute<T> extends PopupRoute<T> {
         constraints: BoxConstraints(maxHeight: availableHeight),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(18),
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: highContrast
-                ? [
-                    isDark
+          color: highContrast
+              ? (isDark
                         ? LiquidGlassTokens.surfaceSolidDark
-                        : LiquidGlassTokens.surfaceSolidLight,
-                    isDark
-                        ? LiquidGlassTokens.surfaceSolidDark
-                        : LiquidGlassTokens.surfaceSolidLight,
-                  ]
-                : (isDark
-                    ? [
-                        const Color(0xE8162238),
-                        const Color(0xF00E1626),
-                      ]
-                    : [
-                        const Color(0xEFFFFFFF),
-                        const Color(0xEAF0F6FF),
-                      ]),
-          ),
+                    : LiquidGlassTokens.surfaceSolidLight)
+              : (isDark ? const Color(0xF014292A) : const Color(0xF0F1F8F6)),
           border: Border.all(
             color: highContrast
                 ? (isDark ? Colors.white : DashboardV2Tokens.textPrimary)
@@ -496,7 +462,7 @@ class _GlassDropdownPopupRoute<T> extends PopupRoute<T> {
             BoxShadow(
               color: isDark
                   ? Colors.black.withValues(alpha: 0.45)
-                  : const Color(0xFF0A244D).withValues(alpha: 0.16),
+                  : DashboardV2Tokens.iconPrimary.withValues(alpha: 0.16),
               blurRadius: 24,
               offset: const Offset(0, 10),
             ),
@@ -525,21 +491,16 @@ class _GlassDropdownPopupRoute<T> extends PopupRoute<T> {
               ).animate(curved),
               child: ScaleTransition(
                 scale: Tween<double>(begin: 0.95, end: 1.0).animate(curved),
-                alignment:
-                    openUpward ? Alignment.bottomCenter : Alignment.topCenter,
+                alignment: openUpward
+                    ? Alignment.bottomCenter
+                    : Alignment.topCenter,
                 child: menuBody,
               ),
             ),
           );
 
     return Stack(
-      children: [
-        Positioned(
-          left: left,
-          top: top,
-          child: animatedMenu,
-        ),
-      ],
+      children: [Positioned(left: left, top: top, child: animatedMenu)],
     );
   }
 
@@ -570,15 +531,8 @@ class _GlassDropdownPopupRoute<T> extends PopupRoute<T> {
               padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(12),
-                gradient: isSelected
-                    ? LinearGradient(
-                        begin: Alignment.centerLeft,
-                        end: Alignment.centerRight,
-                        colors: [
-                          itemAccent.withValues(alpha: isDark ? 0.28 : 0.16),
-                          itemAccent.withValues(alpha: isDark ? 0.14 : 0.06),
-                        ],
-                      )
+                color: isSelected
+                    ? itemAccent.withValues(alpha: isDark ? 0.22 : 0.12)
                     : null,
                 border: isSelected
                     ? Border.all(
@@ -617,7 +571,8 @@ class _GlassDropdownPopupRoute<T> extends PopupRoute<T> {
                             label,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: GlassDropdownStyle.valueTextStyle(
+                            style:
+                                GlassDropdownStyle.valueTextStyle(
                               context,
                               isHighlighted: isSelected,
                             ).copyWith(
@@ -697,7 +652,7 @@ class GlassDropdownTrigger extends StatelessWidget {
               constraints: const BoxConstraints(minHeight: 46),
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
               decoration: BoxDecoration(
-                gradient: GlassDropdownStyle.triggerGradient(
+                color: GlassDropdownStyle.triggerColor(
                   context,
                   isActive: isActive,
                   isOpen: false,
@@ -747,7 +702,8 @@ class GlassDropdownTrigger extends StatelessWidget {
                         return FadeTransition(
                           opacity: anim,
                           child: SlideTransition(
-                            position: Tween<Offset>(
+                            position:
+                                Tween<Offset>(
                               begin: const Offset(0, 0.18),
                               end: Offset.zero,
                             ).animate(
@@ -762,10 +718,7 @@ class GlassDropdownTrigger extends StatelessWidget {
                       },
                       layoutBuilder: (currentChild, previousChildren) => Stack(
                         alignment: Alignment.centerLeft,
-                        children: [
-                          ...previousChildren,
-                          ?currentChild,
-                        ],
+                        children: [...previousChildren, ?currentChild],
                       ),
                       child: Text(
                         label,

@@ -3,11 +3,24 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:req_rsab/features/auth/presentation/pages/login_page.dart';
 import 'package:req_rsab/features/status/presentation/pages/cek_status_page.dart';
 import 'package:req_rsab/core/ui/theme/liquid_glass_theme.dart';
+import 'package:req_rsab/core/ui/tokens/dashboard_v2_tokens.dart';
 import 'package:req_rsab/core/ui/tokens/liquid_glass_tokens.dart';
 import 'package:req_rsab/features/dashboard_req/presentation/pages/dashboard_req_page.dart';
 import 'package:req_rsab/features/komplain/presentation/pages/komplain_form_page.dart';
 import 'package:req_rsab/features/permintaan/presentation/pages/request_form_page.dart';
 import 'package:req_rsab/features/home/presentation/pages/home_page.dart';
+import 'package:req_rsab/services/api_service.dart';
+
+Future<PelaporProfile> _emptyReporterProfile() async => const PelaporProfile(
+  name: '',
+  username: '',
+  email: '',
+  jenisPelapor: null,
+  unitKerja: '',
+  ruangan: '',
+  noTelepon: '',
+  extension: '',
+);
 
 double _contrastRatio(Color foreground, Color background) {
   final fg = Color.alphaBlend(foreground, background);
@@ -69,6 +82,13 @@ void main() {
       ),
       greaterThanOrEqualTo(4.5),
     );
+    expect(
+      _contrastRatio(
+        DashboardV2Tokens.textPrimary,
+        LiquidGlassTokens.brandTurquoiseMedium,
+      ),
+      greaterThanOrEqualTo(4.5),
+    );
 
     // Dark mode text & accent tokens on solid dark card surface
     expect(
@@ -103,7 +123,10 @@ void main() {
     // Dashboard status badge text/background pairs
     const badgePairs = [
       (Color(0xFF15803D), Color(0xFFDCFCE7)), // Selesai
-      (Color(0xFF0369A1), Color(0xFFE0F2FE)), // Diproses / Proses
+      (
+        DashboardV2Tokens.statusInfo,
+        DashboardV2Tokens.statusInfoBackground,
+      ), // Diproses / Proses
       (Color(0xFF92400E), Color(0xFFFEF3C7)), // Menunggu / Dibuat
       (Color(0xFFB91C1C), Color(0xFFFEE2E2)), // Ditolak / Batal
       (Color(0xFF334155), Color(0xFFF1F5F9)), // Default
@@ -121,7 +144,7 @@ void main() {
         const HomePage(),
         const CekStatusPage(),
         const RequestFormPage(),
-        const KomplainFormPage(),
+        KomplainFormPage(profileLoader: _emptyReporterProfile),
         const DashboardReqPage(),
       ];
 
@@ -137,7 +160,9 @@ void main() {
           );
           await tester.pump(const Duration(milliseconds: 300));
 
-          final blurCount = tester.widgetList(find.byType(BackdropFilter)).length;
+          final blurCount = tester
+              .widgetList(find.byType(BackdropFilter))
+              .length;
           expect(
             blurCount,
             lessThanOrEqualTo(3),
@@ -239,16 +264,10 @@ void main() {
       // 3. CekStatusPage
       await pumpScaled(const CekStatusPage());
       expectMinTouchTarget(
-        find.ancestor(
-          of: find.text('Submit'),
-          matching: find.byType(InkWell),
-        ),
+        find.ancestor(of: find.text('Submit'), matching: find.byType(InkWell)),
       );
       expectMinTouchTarget(
-        find.ancestor(
-          of: find.text('Kembali'),
-          matching: find.byType(InkWell),
-        ),
+        find.ancestor(of: find.text('Kembali'), matching: find.byType(InkWell)),
       );
 
       // 4. RequestFormPage
@@ -261,12 +280,9 @@ void main() {
       );
 
       // 5. KomplainFormPage
-      await pumpScaled(const KomplainFormPage());
+      await pumpScaled(KomplainFormPage(profileLoader: _emptyReporterProfile));
       expectMinTouchTarget(
-        find.ancestor(
-          of: find.text('Submit'),
-          matching: find.byType(InkWell),
-        ),
+        find.ancestor(of: find.text('Submit'), matching: find.byType(InkWell)),
       );
 
       // 6. DashboardReqPage
@@ -292,17 +308,13 @@ void main() {
       final handle = tester.ensureSemantics();
       try {
         await tester.pumpWidget(
-          MaterialApp(
-            theme: LiquidGlassTheme.light(),
-            home: const HomePage(),
-          ),
+          MaterialApp(theme: LiquidGlassTheme.light(), home: const HomePage()),
         );
         await tester.pump(const Duration(milliseconds: 300));
 
         expect(
           find.byWidgetPredicate(
-            (widget) =>
-                widget is Semantics && widget.properties.header == true,
+            (widget) => widget is Semantics && widget.properties.header == true,
           ),
           findsWidgets,
         );

@@ -1,5 +1,7 @@
 import 'dart:ui';
+
 import 'package:flutter/material.dart';
+
 import '../motion/liquid_motion.dart';
 import '../tokens/dashboard_v2_tokens.dart';
 import '../tokens/liquid_glass_tokens.dart';
@@ -73,7 +75,7 @@ abstract class GlassSurfaceAdapter {
   Widget buildSurface(BuildContext context, GlassSurfaceRenderConfig config);
 }
 
-/// Satu komponen permukaan Liquid Glass reusable untuk seluruh aplikasi.
+/// Satu komponen permukaan glass reusable dengan fill warna solid.
 class GlassSurface extends StatefulWidget {
   const GlassSurface({
     super.key,
@@ -137,7 +139,8 @@ class _GlassSurfaceState extends State<GlassSurface> {
     final bool highContrast = mediaQuery?.highContrast ?? false;
     final bool reduceTransparency =
         (mediaQuery?.accessibleNavigation ?? false) || highContrast;
-    final bool preferFallback = reduceTransparency ||
+    final bool preferFallback =
+        reduceTransparency ||
         widget.forceFallback ||
         GlassSurface.lowEndFallbackMode ||
         widget.tier == GlassSurfaceTier.fallback;
@@ -249,10 +252,26 @@ class _NativeGlassSurfaceAdapter extends GlassSurfaceAdapter {
     final double sg = inv * g;
     final double sb = inv * b;
     return <double>[
-      sr + sat, sg, sb, 0, 0,
-      sr, sg + sat, sb, 0, 0,
-      sr, sg, sb + sat, 0, 0,
-      0, 0, 0, 1, 0,
+      sr + sat,
+      sg,
+      sb,
+      0,
+      0,
+      sr,
+      sg + sat,
+      sb,
+      0,
+      0,
+      sr,
+      sg,
+      sb + sat,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
     ];
   }
 
@@ -288,27 +307,11 @@ class _NativeGlassSurfaceAdapter extends GlassSurfaceAdapter {
 
   Decoration _buildFillDecoration(GlassSurfaceRenderConfig config) {
     if (config.variant == GlassSurfaceVariant.tinted) {
-      if (config.preferFallback) {
         return BoxDecoration(
           borderRadius: config.borderRadius,
-          color: Color.fromRGBO(
-            9,
-            58,
-            128,
-            config.highContrast ? 1.0 : 0.95,
-          ),
-        );
-      }
-      return BoxDecoration(
-        borderRadius: config.borderRadius,
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            DashboardV2Tokens.tintedGradientStart,
-            DashboardV2Tokens.tintedGradientEnd,
-          ],
-        ),
+        color: config.highContrast
+            ? const Color(0xFF006B32)
+            : DashboardV2Tokens.tintedSurface,
       );
     }
 
@@ -329,15 +332,8 @@ class _NativeGlassSurfaceAdapter extends GlassSurfaceAdapter {
       final bool isSim = config.tier == GlassSurfaceTier.simulated;
       return BoxDecoration(
         borderRadius: config.borderRadius,
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          stops: const [0.0, 0.55, 1.0],
-          colors: [
-            const Color(0xFF1A2538).withValues(alpha: isSim ? 0.84 : 0.68),
-            const Color(0xFF121B2B).withValues(alpha: isSim ? 0.72 : 0.50),
-            const Color(0xFF182235).withValues(alpha: isSim ? 0.80 : 0.62),
-          ],
+        color: LiquidGlassTokens.surfaceSolidDark.withValues(
+          alpha: isSim ? 0.84 : 0.68,
         ),
       );
     }
@@ -345,66 +341,7 @@ class _NativeGlassSurfaceAdapter extends GlassSurfaceAdapter {
     final bool isSimulated = config.tier == GlassSurfaceTier.simulated;
     return BoxDecoration(
       borderRadius: config.borderRadius,
-      color: isSimulated
-          ? Colors.white.withValues(alpha: 0.42)
-          : null,
-      gradient: LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        stops: const [0.0, 0.55, 1.0],
-        colors: [
-          Colors.white.withValues(alpha: isSimulated ? 0.66 : 0.46),
-          Colors.white.withValues(alpha: isSimulated ? 0.40 : 0.20),
-          Colors.white.withValues(alpha: isSimulated ? 0.56 : 0.34),
-        ],
-      ),
-    );
-  }
-
-  Decoration? _buildSpecularGleam(GlassSurfaceRenderConfig config) {
-    if (config.preferFallback) return null;
-
-    if (config.variant == GlassSurfaceVariant.tinted) {
-      return BoxDecoration(
-        borderRadius: config.borderRadius,
-        gradient: RadialGradient(
-          center: Alignment.topLeft,
-          radius: 1.15,
-          stops: const [0.0, 0.55],
-          colors: [
-            Colors.white.withValues(alpha: 0.24),
-            Colors.white.withValues(alpha: 0.0),
-          ],
-        ),
-      );
-    }
-
-    if (config.isDark) {
-      return BoxDecoration(
-        borderRadius: config.borderRadius,
-        gradient: RadialGradient(
-          center: Alignment.topLeft,
-          radius: 1.15,
-          stops: const [0.0, 0.55],
-          colors: [
-            Colors.white.withValues(alpha: 0.16),
-            Colors.white.withValues(alpha: 0.0),
-          ],
-        ),
-      );
-    }
-
-    return BoxDecoration(
-      borderRadius: config.borderRadius,
-      gradient: RadialGradient(
-        center: Alignment.topLeft,
-        radius: 1.15,
-        stops: const [0.0, 0.55],
-        colors: [
-          Colors.white.withValues(alpha: 0.62),
-          Colors.white.withValues(alpha: 0.0),
-        ],
-      ),
+      color: Colors.white.withValues(alpha: isSimulated ? 0.66 : 0.72),
     );
   }
 
@@ -412,7 +349,6 @@ class _NativeGlassSurfaceAdapter extends GlassSurfaceAdapter {
   Widget buildSurface(BuildContext context, GlassSurfaceRenderConfig config) {
     final ImageFilter? filter = _buildImageFilter(config);
     final Decoration fillDecoration = _buildFillDecoration(config);
-    final Decoration? gleamDecoration = _buildSpecularGleam(config);
 
     final bool isTinted = config.variant == GlassSurfaceVariant.tinted;
 
@@ -455,17 +391,11 @@ class _NativeGlassSurfaceAdapter extends GlassSurfaceAdapter {
 
     Widget contentBox = DecoratedBox(
       decoration: fillDecoration,
-      child: DecoratedBox(
-        decoration: gleamDecoration ?? const BoxDecoration(),
         child: config.child,
-      ),
     );
 
     if (filter != null) {
-      contentBox = BackdropFilter(
-        filter: filter,
-        child: contentBox,
-      );
+      contentBox = BackdropFilter(filter: filter, child: contentBox);
     }
 
     return Container(
@@ -514,7 +444,7 @@ class _GlassEdgePainter extends CustomPainter {
     if (size.isEmpty) return;
     final rect = Offset.zero & size;
 
-    // 1. Top inner specular highlight 1.5px
+    // 1. Top inner highlight 1.5px
     if (topHighlightColor.a > 0) {
       canvas.save();
       canvas.clipRect(Rect.fromLTWH(0, 0, size.width, size.height * 0.45));
@@ -522,21 +452,12 @@ class _GlassEdgePainter extends CustomPainter {
       final topPaint = Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.5
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          stops: const [0.0, 0.25, 1.0],
-          colors: [
-            topHighlightColor,
-            topHighlightColor.withValues(alpha: topHighlightColor.a * 0.35),
-            topHighlightColor.withValues(alpha: 0.0),
-          ],
-        ).createShader(rect);
+        ..color = topHighlightColor;
       canvas.drawRRect(borderRadius.toRRect(topRect), topPaint);
       canvas.restore();
     }
 
-    // 2. Bottom inner rim highlight 1.0px
+    // 2. Bottom inner rim 1.0px
     if (bottomHighlightColor.a > 0) {
       canvas.save();
       canvas.clipRect(
@@ -546,16 +467,7 @@ class _GlassEdgePainter extends CustomPainter {
       final bottomPaint = Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.0
-        ..shader = LinearGradient(
-          begin: Alignment.bottomCenter,
-          end: Alignment.topCenter,
-          stops: const [0.0, 0.22, 1.0],
-          colors: [
-            bottomHighlightColor,
-            bottomHighlightColor.withValues(alpha: bottomHighlightColor.a * 0.3),
-            bottomHighlightColor.withValues(alpha: 0.0),
-          ],
-        ).createShader(rect);
+        ..color = bottomHighlightColor;
       canvas.drawRRect(borderRadius.toRRect(bottomRect), bottomPaint);
       canvas.restore();
     }

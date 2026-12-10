@@ -16,17 +16,17 @@ import 'package:req_rsab/features/admin/presentation/widgets/admin_master_sectio
 import 'package:req_rsab/features/admin/presentation/widgets/admin_monitoring_serenic_section.dart';
 import 'package:req_rsab/features/admin/presentation/widgets/admin_monitoring_smart_section.dart';
 import 'package:req_rsab/features/admin/presentation/widgets/admin_technician_performance_card.dart';
+import 'package:req_rsab/features/admin/presentation/widgets/admin_technician_ranking_card.dart';
 import 'package:req_rsab/features/admin/presentation/widgets/admin_ticket_card.dart';
 import 'package:req_rsab/features/admin/presentation/widgets/admin_tindak_lanjut_sheet.dart';
 import 'package:req_rsab/services/api_service.dart';
 
+enum _TicketWorkflowStage { open, assigned, process, history }
+
 /// Panel Admin IT (Liquid Glass v2) — Dashboard Monitoring Komplain IT,
 /// Performa Teknisi, Master Data, & Tindak Lanjut Tiket tanpa mengubah [ApiService].
 class AdminDashboardPage extends StatefulWidget {
-  const AdminDashboardPage({
-    super.key,
-    this.adminName = 'Admin IT',
-  });
+  const AdminDashboardPage({super.key, this.adminName = 'Admin IT'});
 
   final String adminName;
 
@@ -47,11 +47,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
     'Batal',
   ];
 
-  static const List<String> _prioritasOptions = [
-    'Normal',
-    'Tinggi',
-    'Urgent',
-  ];
+  static const List<String> _prioritasOptions = ['Normal', 'Tinggi', 'Urgent'];
 
   static const List<String> _daftarTeknisi = [
     'Andi Pratama — Hardware & Jaringan',
@@ -78,7 +74,8 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
 
   final TextEditingController _searchController = TextEditingController();
 
-  int _currentTabIndex = 0; // 0: Dashboard, 1: Permintaan, 2: Monitoring, 3: Master
+  int _currentTabIndex =
+      0; // 0: Dashboard, 1: Permintaan, 2: Monitoring, 3: Master
   AdminSection _activeSection = AdminSection.dashboardKomplain;
   bool _isNavVisible = true;
   bool _logoPrecached = false;
@@ -97,11 +94,13 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
   );
   AdminDashboardKomplainData? _remoteDashboard;
   List<String> _liveTeknisiList = const [];
+  final Set<String> _acceptedTicketNos = <String>{};
   Map<String, dynamic>? _remoteMonitoringSmart;
   List<Map<String, dynamic>> _remoteUsers = const [];
   List<Map<String, dynamic>> _remoteAplikasi = const [];
   List<Map<String, dynamic>> _remoteSerenicEncounters = const [];
   bool _isLoadingSectionData = false;
+  _TicketWorkflowStage _selectedWorkflowStage = _TicketWorkflowStage.open;
 
   List<String> _unitFilterOptions = ['Semua Unit'];
   List<AdminTicket> _tickets = [];
@@ -145,8 +144,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
         pelapor: 'Apt. Nadia Kusuma',
         noTelepon: '081234567890',
         judul: 'Pengembangan Modul E-Resep Farmasi',
-        keterangan:
-            'Penambahan validasi dosis otomatis dan cetak etiket obat rawat jalan.',
+        keterangan: 'Penambahan validasi dosis otomatis dan cetak etiket obat rawat jalan.',
         tanggal: '20 Nov 2026',
         status: 'Dibuat',
         prioritas: 'Tinggi',
@@ -194,8 +192,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
         pelapor: 'Sari Wulandari',
         noTelepon: '082112233445',
         judul: 'Permintaan Data Kunjungan Pasien Rawat Jalan',
-        keterangan:
-            'Ekspor rekap kunjungan per poliklinik periode Oktober 2026 untuk laporan mutu.',
+        keterangan: 'Ekspor rekap kunjungan per poliklinik periode Oktober 2026 untuk laporan mutu.',
         tanggal: '19 Nov 2026',
         status: 'Pending',
         teknisi: _daftarTeknisi[4],
@@ -241,7 +238,8 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
           AdminLogEntry(
             status: 'Selesai',
             teknisi: _daftarTeknisi[1],
-            catatan: 'Koneksi stabil kembali dan sudah dikonfirmasi perawat jaga.',
+            catatan:
+                'Koneksi stabil kembali dan sudah dikonfirmasi perawat jaga.',
             waktu: '19 Nov 2026 • 11:05',
           ),
         ],
@@ -250,12 +248,13 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
   }
 
   void _rebuildUnitOptions() {
-    final units = _tickets
-        .map((t) => t.unitKerja.trim())
-        .where((u) => u.isNotEmpty)
-        .toSet()
-        .toList()
-      ..sort();
+    final units =
+        _tickets
+            .map((t) => t.unitKerja.trim())
+            .where((u) => u.isNotEmpty)
+            .toSet()
+            .toList()
+          ..sort();
     _unitFilterOptions = ['Semua Unit', ...units];
   }
 
@@ -330,46 +329,38 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
           raw['status_id'],
           _readRaw(raw, const ['status', 'status_name', 'nama_status'], ''),
         );
-        final unitRaw = _readRaw(
-          raw,
-          const [
-            'unit_kerja_internal',
-            'lokasi_external',
-            'unit_kerja',
-            'ruangan',
-          ],
-          'Unit Layanan RSAB',
-        );
-        final pelaporRaw = _readRaw(
-          raw,
-          const ['pic_internal', 'pic_eksternal', 'pic', 'nama_pengusul'],
-          'Pelapor RSAB',
-        );
-        final phoneRaw = _readRaw(
-          raw,
-          const ['no_telepon', 'no_telpon', 'telepon'],
-          '-',
-        );
-        final judulRaw = _readRaw(
-          raw,
-          const ['kerusakan', 'judul_kerusakan', 'permintaan'],
-          'Tiket Komplain IT',
-        );
-        final ketRaw = _readRaw(
-          raw,
-          const ['keterangan', 'deskripsi'],
-          'Tidak ada keterangan tambahan.',
-        );
-        final tglRaw = _readRaw(
-          raw,
-          const ['created_at', 'tanggal', 'tanggal_dibuat'],
-          'Hari ini',
-        );
-        final teknisiRaw = _readRaw(
-          raw,
-          const ['teknisi', 'nama_teknisi'],
-          '',
-        );
+        final unitRaw = _readRaw(raw, const [
+          'unit_kerja_internal',
+          'lokasi_external',
+          'unit_kerja',
+          'ruangan',
+        ], 'Unit Layanan RSAB');
+        final pelaporRaw = _readRaw(raw, const [
+          'pic_internal',
+          'pic_eksternal',
+          'pic',
+          'nama_pengusul',
+        ], 'Pelapor RSAB');
+        final phoneRaw = _readRaw(raw, const [
+          'no_telepon',
+          'no_telpon',
+          'telepon',
+        ], '-');
+        final judulRaw = _readRaw(raw, const [
+          'kerusakan',
+          'judul_kerusakan',
+          'permintaan',
+        ], 'Tiket Komplain IT');
+        final ketRaw = _readRaw(raw, const [
+          'keterangan',
+          'deskripsi',
+        ], 'Tidak ada keterangan tambahan.');
+        final tglRaw = _readRaw(raw, const [
+          'created_at',
+          'tanggal',
+          'tanggal_dibuat',
+        ], 'Hari ini');
+        final teknisiRaw = _readTechnicians(raw, remoteDash.teknisiList);
 
         liveTickets.add(
           AdminTicket(
@@ -382,7 +373,9 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
             keterangan: ketRaw,
             tanggal: tglRaw,
             status: statusRaw,
-            teknisi: teknisiRaw.isEmpty || teknisiRaw == '-' ? null : teknisiRaw,
+            teknisi: teknisiRaw.isEmpty || teknisiRaw == '-'
+                ? null
+                : teknisiRaw,
             prioritas: 'Normal',
             periodMonth: _parseTicketMonth(tglRaw),
             logs: [
@@ -410,15 +403,18 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
           if (ticketNo == '-' || ticketNo.isEmpty) continue;
 
           final statusRaw = _statusNameFromId(raw['status_id'], raw['status']);
-          final unitRaw = _readRaw(raw, const ['unit_kerja'], 'Unit Layanan RSAB');
+          final unitRaw = _readRaw(raw, const [
+            'unit_kerja',
+          ], 'Unit Layanan RSAB');
           final pelaporRaw = _readRaw(raw, const ['pic'], 'Pelapor RSAB');
-          final judulRaw = _readRaw(raw, const ['permintaan'], 'Permintaan Layanan IT');
-          final ketRaw = _readRaw(
-            raw,
-            const ['keterangan'],
-            'Tidak ada keterangan tambahan.',
-          );
+          final judulRaw = _readRaw(raw, const [
+            'permintaan',
+          ], 'Permintaan Layanan IT');
+          final ketRaw = _readRaw(raw, const [
+            'keterangan',
+          ], 'Tidak ada keterangan tambahan.');
           final tglRaw = _readRaw(raw, const ['created_at'], 'Hari ini');
+          final teknisiRaw = _readTechnicians(raw, remoteDash.teknisiList);
 
           liveTickets.add(
             AdminTicket(
@@ -431,14 +427,15 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
               keterangan: ketRaw,
               tanggal: tglRaw,
               status: statusRaw,
-              teknisi: null,
+              teknisi: teknisiRaw.isEmpty ? null : teknisiRaw,
               prioritas: 'Normal',
               periodMonth: _parseTicketMonth(tglRaw),
               logs: [
                 AdminLogEntry(
                   status: statusRaw,
                   teknisi: 'Belum Ditugaskan',
-                  catatan: 'Permintaan IT disinkronkan real-time dari database.',
+                  catatan:
+                      'Permintaan IT disinkronkan real-time dari database.',
                   waktu: tglRaw,
                 ),
               ],
@@ -523,10 +520,108 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
     return fallback;
   }
 
+  String _readTechnicians(
+    Map<String, dynamic> raw,
+    List<Map<String, dynamic>> technicians,
+  ) {
+    String nameFor(dynamic value) {
+      if (value is Map) {
+        final name = value['name'] ?? value['nama'] ?? value['label'];
+        if (name != null && name.toString().trim().isNotEmpty) {
+          return name.toString().trim();
+        }
+        value = value['id'];
+      }
+
+      final id = int.tryParse(value?.toString() ?? '');
+      if (id != null) {
+        for (final technician in technicians) {
+          if (int.tryParse(technician['id']?.toString() ?? '') == id) {
+            return technician['name']?.toString().trim() ?? '';
+          }
+        }
+      }
+      return value?.toString().trim() ?? '';
+    }
+
+    for (final key in const [
+      'teknisi',
+      'teknisis',
+      'nama_teknisi',
+      'teknisi_list',
+      'teknisi_ids',
+      'assigned_technicians',
+      'technicians',
+      'petugas',
+    ]) {
+      final value = raw[key];
+      if (value is List) {
+        final names = value
+            .map(nameFor)
+            .where((name) => name.isNotEmpty && name != '-')
+            .toSet()
+            .toList();
+        if (names.isNotEmpty) return names.join(' • ');
+      } else if (value != null) {
+        final name = nameFor(value);
+        if (name.isNotEmpty && name != '-') return name;
+      }
+    }
+    return '';
+  }
+
+  bool _hasAssignedTechnician(AdminTicket ticket) {
+    final technician = ticket.teknisi?.trim().toLowerCase() ?? '';
+    return technician.isNotEmpty &&
+        technician != '-' &&
+        technician != 'belum ditugaskan';
+  }
+
+  _TicketWorkflowStage _workflowStageFor(AdminTicket ticket) {
+    final status = ticket.status.trim().toLowerCase();
+    if (status.startsWith('selesai') ||
+        status.startsWith('closed') ||
+        status.startsWith('batal') ||
+        status.startsWith('cancel') ||
+        status.startsWith('ditolak') ||
+        status.contains('expired') ||
+        status.contains('hangus') ||
+        status == 'menunggu ulasan') {
+      return _TicketWorkflowStage.history;
+    }
+    if (const {
+      'proses',
+      'diproses',
+      'in progress',
+      'sedang diproses',
+    }.contains(status)) {
+      return _hasAssignedTechnician(ticket)
+          ? _TicketWorkflowStage.process
+          : _TicketWorkflowStage.assigned;
+    }
+    if (_acceptedTicketNos.contains(ticket.ticketNo)) {
+      return _TicketWorkflowStage.assigned;
+    }
+    if (_hasAssignedTechnician(ticket)) {
+      return _TicketWorkflowStage.assigned;
+    }
+    return _TicketWorkflowStage.open;
+  }
+
+  String _workflowStageLabel(_TicketWorkflowStage stage) => switch (stage) {
+    _TicketWorkflowStage.open => 'Open',
+    _TicketWorkflowStage.assigned => 'Ditugaskan',
+    _TicketWorkflowStage.process => 'Proses',
+    _TicketWorkflowStage.history => 'Histori',
+  };
+
+  int _workflowStageCount(_TicketWorkflowStage stage) =>
+      _tickets.where((ticket) => _workflowStageFor(ticket) == stage).length;
+
   int get _openFollowUpCount => _tickets.where((t) {
-        final s = t.status.toLowerCase();
-        return s != 'selesai' && s != 'batal';
-      }).length;
+    final s = t.status.toLowerCase();
+    return s != 'selesai' && s != 'batal';
+  }).length;
 
   String _formatMonthYear(DateTime dt) =>
       '${_monthNames[dt.month - 1]} ${dt.year}';
@@ -535,16 +630,16 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
       '${dt.year}-${dt.month.toString().padLeft(2, '0')}';
 
   List<AdminTicket> get _komplainInAppliedMonth => _tickets.where((t) {
-        return t.jenis == 'Komplain' &&
-            t.periodMonth.year == _appliedMonth.year &&
-            t.periodMonth.month == _appliedMonth.month;
-      }).toList();
+    return t.jenis == 'Komplain' &&
+        t.periodMonth.year == _appliedMonth.year &&
+        t.periodMonth.month == _appliedMonth.month;
+  }).toList();
 
   List<AdminTicket> get _permintaanInAppliedMonth => _tickets.where((t) {
-        return t.jenis == 'Permintaan' &&
-            t.periodMonth.year == _appliedMonth.year &&
-            t.periodMonth.month == _appliedMonth.month;
-      }).toList();
+    return t.jenis == 'Permintaan' &&
+        t.periodMonth.year == _appliedMonth.year &&
+        t.periodMonth.month == _appliedMonth.month;
+  }).toList();
 
   int _countKomplainStatus(bool Function(String s) predicate) {
     return _komplainInAppliedMonth
@@ -558,44 +653,40 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
         .length;
   }
 
-  int get _komplainDibuatCount =>
-      (_syncedFromApi && _remoteDashboard != null)
-          ? _remoteDashboard!.dibuat +
-              _countPermintaanStatus((s) => s == 'dibuat' || s == 'baru')
-          : _countKomplainStatus((s) => s == 'dibuat' || s == 'baru');
+  int get _komplainDibuatCount => (_syncedFromApi && _remoteDashboard != null)
+      ? _remoteDashboard!.dibuat +
+            _countPermintaanStatus((s) => s == 'dibuat' || s == 'baru')
+      : _countKomplainStatus((s) => s == 'dibuat' || s == 'baru');
 
-  int get _komplainProsesCount =>
-      (_syncedFromApi && _remoteDashboard != null)
-          ? _remoteDashboard!.proses +
-              _countPermintaanStatus((s) => s == 'proses' || s == 'diproses')
-          : _countKomplainStatus((s) => s == 'proses' || s == 'diproses');
+  int get _komplainProsesCount => (_syncedFromApi && _remoteDashboard != null)
+      ? _remoteDashboard!.proses +
+            _countPermintaanStatus((s) => s == 'proses' || s == 'diproses')
+      : _countKomplainStatus((s) => s == 'proses' || s == 'diproses');
 
-  int get _komplainPendingCount =>
-      (_syncedFromApi && _remoteDashboard != null)
-          ? _remoteDashboard!.pending +
-              _countPermintaanStatus((s) => s == 'pending' || s == 'menunggu')
-          : _countKomplainStatus((s) => s == 'pending' || s == 'menunggu');
+  int get _komplainPendingCount => (_syncedFromApi && _remoteDashboard != null)
+      ? _remoteDashboard!.pending +
+            _countPermintaanStatus((s) => s == 'pending' || s == 'menunggu')
+      : _countKomplainStatus((s) => s == 'pending' || s == 'menunggu');
 
   int get _komplainMenungguUlasanCount =>
       (_syncedFromApi && _remoteDashboard != null)
-          ? _remoteDashboard!.menungguUlasan +
-              _countPermintaanStatus(
-                (s) => s == 'selesai tl' || s == 'menunggu ulasan',
-              )
-          : _countKomplainStatus(
+      ? _remoteDashboard!.menungguUlasan +
+            _countPermintaanStatus(
               (s) => s == 'selesai tl' || s == 'menunggu ulasan',
-            );
+            )
+      : _countKomplainStatus(
+          (s) => s == 'selesai tl' || s == 'menunggu ulasan',
+        );
 
-  int get _komplainSelesaiCount =>
-      (_syncedFromApi && _remoteDashboard != null)
-          ? _remoteDashboard!.selesai +
-              _countPermintaanStatus((s) => s == 'selesai')
-          : _countKomplainStatus((s) => s == 'selesai');
+  int get _komplainSelesaiCount => (_syncedFromApi && _remoteDashboard != null)
+      ? _remoteDashboard!.selesai +
+            _countPermintaanStatus((s) => s == 'selesai')
+      : _countKomplainStatus((s) => s == 'selesai');
 
   int get _komplainTotalPeriodeCount =>
       (_syncedFromApi && _remoteDashboard != null)
-          ? _remoteDashboard!.total + _permintaanInAppliedMonth.length
-          : _komplainInAppliedMonth.length;
+      ? _remoteDashboard!.total + _permintaanInAppliedMonth.length
+      : _komplainInAppliedMonth.length;
 
   List<TechnicianPerfRow> get _technicianPerformanceRows {
     if (_syncedFromApi && _remoteDashboard != null) {
@@ -617,10 +708,10 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
               int.tryParse(row['lebih_15_menit']?.toString() ?? '0') ?? 0,
           selesaiUnder30:
               int.tryParse(row['proses_kurang_30_menit']?.toString() ?? '0') ??
-                  0,
+              0,
           selesaiOverEq30:
               int.tryParse(row['proses_lebih_30_menit']?.toString() ?? '0') ??
-                  0,
+              0,
         );
       }).toList();
     }
@@ -662,6 +753,9 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
     final query = _searchController.text.trim().toLowerCase();
 
     return _tickets.where((ticket) {
+      if (_workflowStageFor(ticket) != _selectedWorkflowStage) {
+        return false;
+      }
       if (_selectedStatusFilter != 'Semua Status' &&
           ticket.status.toLowerCase() != _selectedStatusFilter.toLowerCase()) {
         return false;
@@ -690,19 +784,27 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
   }
 
   Color _statusBgColor(String status) {
-    switch (status.toLowerCase()) {
-      case 'selesai':
-      case 'selesai tl':
-        return const Color(0xFFDCFCE7);
+    final normalized = status.trim().toLowerCase();
+    if (normalized.startsWith('selesai') || normalized.startsWith('closed')) {
+      return const Color(0xFFDCFCE7);
+    }
+    switch (normalized) {
       case 'diproses':
       case 'proses':
-        return const Color(0xFFE0F2FE);
+        return DashboardV2Tokens.statusInfoBackground;
+      case 'ditugaskan':
+        return const Color(0xFFD1FAE5);
       case 'menunggu':
       case 'dibuat':
       case 'pending':
         return const Color(0xFFFEF3C7);
       case 'ditolak':
       case 'batal':
+      case 'hangus':
+      case 'expired':
+      case 'kedaluwarsa':
+      case 'hangus/expired':
+      case 'expired/hangus':
         return const Color(0xFFFEE2E2);
       default:
         return const Color(0xFFF1F5F9);
@@ -710,19 +812,27 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
   }
 
   Color _statusTextColor(String status) {
-    switch (status.toLowerCase()) {
-      case 'selesai':
-      case 'selesai tl':
-        return const Color(0xFF15803D); // WCAG AA >= 4.5:1 on #DCFCE7
+    final normalized = status.trim().toLowerCase();
+    if (normalized.startsWith('selesai') || normalized.startsWith('closed')) {
+      return const Color(0xFF15803D); // WCAG AA >= 4.5:1 on #DCFCE7
+    }
+    switch (normalized) {
       case 'diproses':
       case 'proses':
-        return const Color(0xFF0369A1); // WCAG AA >= 4.5:1 on #E0F2FE
+        return DashboardV2Tokens.statusInfo;
+      case 'ditugaskan':
+        return const Color(0xFF065F46);
       case 'menunggu':
       case 'dibuat':
       case 'pending':
         return const Color(0xFF92400E); // WCAG AA >= 4.5:1 on #FEF3C7
       case 'ditolak':
       case 'batal':
+      case 'hangus':
+      case 'expired':
+      case 'kedaluwarsa':
+      case 'hangus/expired':
+      case 'expired/hangus':
         return const Color(0xFFB91C1C); // WCAG AA >= 4.5:1 on #FEE2E2
       default:
         return const Color(0xFF334155); // WCAG AA >= 4.5:1 on #F1F5F9
@@ -736,7 +846,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
       case 'Tinggi':
         return const Color(0xFFFEF3C7);
       default:
-        return const Color(0xFFE0F2FE);
+        return DashboardV2Tokens.statusInfoBackground;
     }
   }
 
@@ -747,7 +857,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
       case 'Tinggi':
         return const Color(0xFF92400E);
       default:
-        return const Color(0xFF0369A1);
+        return DashboardV2Tokens.statusInfo;
     }
   }
 
@@ -818,14 +928,16 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
                     ),
-                    tileColor:
-                        isSelected ? accent.withValues(alpha: 0.12) : null,
+                    tileColor: isSelected
+                        ? accent.withValues(alpha: 0.12)
+                        : null,
                     title: Text(
                       unit,
                       style: TextStyle(
                         fontSize: 14,
-                        fontWeight:
-                            isSelected ? FontWeight.w700 : FontWeight.w500,
+                        fontWeight: isSelected
+                            ? FontWeight.w700
+                            : FontWeight.w500,
                         color: isSelected
                             ? accent
                             : DashboardV2Tokens.primaryText(ctx),
@@ -872,17 +984,32 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
     };
   }
 
-  List<int>? _resolveTeknisiIds(String? teknisiLabel) {
-    if (teknisiLabel == null || teknisiLabel.trim().isEmpty) return null;
-    final cleanName = teknisiLabel.split(' — ').first.trim().toLowerCase();
-    for (final tech in _remoteDashboard?.teknisiList ?? const []) {
-      final name = tech['name']?.toString().trim().toLowerCase() ?? '';
-      final id = (tech['id'] as num?)?.toInt();
-      if (id != null && name == cleanName) {
-        return [id];
+  String _technicianNameKey(String label) =>
+      label.split(' — ').first.trim().toLowerCase();
+
+  List<int>? _resolveTeknisiIds(String? teknisiLabel) =>
+      teknisiLabel == null || teknisiLabel.trim().isEmpty
+      ? null
+      : _resolveTeknisiIdsForLabels([teknisiLabel]);
+
+  List<int>? _resolveTeknisiIdsForLabels(Iterable<String> labels) {
+    final technicians = _remoteDashboard?.teknisiList ?? const [];
+    final ids = <int>[];
+    for (final label in labels) {
+      final cleanName = _technicianNameKey(label);
+      Map<String, dynamic>? match;
+      for (final technician in technicians) {
+        final name = technician['name']?.toString().trim().toLowerCase() ?? '';
+        if (name == cleanName) {
+          match = technician;
+          break;
+        }
       }
+      final id = (match?['id'] as num?)?.toInt();
+      if (id == null) return null;
+      ids.add(id);
     }
-    return null;
+    return ids.isEmpty ? null : ids.toSet().toList();
   }
 
   Future<void> _showTindakLanjutSheet(AdminTicket ticket) async {
@@ -891,7 +1018,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
       builder: (_) => AdminTindakLanjutSheet(
         ticket: ticket,
         statusOptions: _statusOptions,
-        daftarTeknisi: _daftarTeknisi,
+        daftarTeknisi: _resolvedTechnicianList,
         prioritasOptions: _prioritasOptions,
       ),
     );
@@ -957,6 +1084,348 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
     if (_syncedFromApi) {
       _loadAdminData(showFeedback: false);
     }
+  }
+
+  Future<void> _showTechnicianDialog(AdminTicket ticket) async {
+    final technicians =
+        (_syncedFromApi ? _liveTeknisiList : _resolvedTechnicianList)
+            .toSet()
+            .toList();
+    final currentTechnicians = (ticket.teknisi ?? '')
+        .split(' • ')
+        .map((technician) => technician.trim())
+        .where((technician) => technician.isNotEmpty && technician != '-');
+    final selectedTechnicians = <String>{};
+    for (final current in currentTechnicians) {
+      String? matchingTechnician;
+      for (final option in technicians) {
+        if (_technicianNameKey(option) == _technicianNameKey(current)) {
+          matchingTechnician = option;
+          break;
+        }
+      }
+      final selected = matchingTechnician ?? current;
+      if (!technicians.contains(selected)) technicians.insert(0, selected);
+      selectedTechnicians.add(selected);
+    }
+
+    var isSaving = false;
+    String? errorMessage;
+
+    final assigned = await showGlassDialog<bool>(
+      context: context,
+      icon: Container(
+        width: 52,
+        height: 52,
+        decoration: BoxDecoration(
+          color: DashboardV2Tokens.primaryIcon(context).withValues(alpha: 0.12),
+          shape: BoxShape.circle,
+        ),
+        child: Icon(
+          Icons.engineering_rounded,
+          color: DashboardV2Tokens.primaryIcon(context),
+          size: 26,
+        ),
+      ),
+      title: const Text('Pilih Petugas Teknisi'),
+      content: StatefulBuilder(
+        builder: (dialogContext, setDialogState) {
+          Future<void> assignTechnician() async {
+            if (selectedTechnicians.isEmpty) {
+              setDialogState(
+                () => errorMessage = 'Pilih minimal satu petugas teknisi.',
+              );
+              return;
+            }
+
+            setDialogState(() {
+              isSaving = true;
+              errorMessage = null;
+            });
+
+            try {
+              final selected = selectedTechnicians.toList();
+              final technicianIds = _resolveTeknisiIdsForLabels(selected);
+              if (_syncedFromApi &&
+                  (technicianIds == null ||
+                      technicianIds.length != selected.length)) {
+                setDialogState(() {
+                  isSaving = false;
+                  errorMessage =
+                      'Data petugas tidak cocok dengan daftar dari server.';
+                });
+                return;
+              }
+
+              if (_syncedFromApi) {
+                await ApiService.instance.submitAdminTindakLanjut(
+                  ticketNo: ticket.ticketNo,
+                  statusId: _resolveStatusId('Proses'),
+                  teknisiIds: technicianIds,
+                  catatan:
+                      'Teknisi ${selected.join(' • ')} ditugaskan. '
+                      'Tiket mulai diproses.',
+                );
+              }
+              if (dialogContext.mounted) {
+                Navigator.of(dialogContext).pop(true);
+              }
+            } on ApiException catch (e) {
+              if (dialogContext.mounted) {
+                setDialogState(() {
+                  isSaving = false;
+                  errorMessage = e.message;
+                });
+              }
+            } catch (e) {
+              if (dialogContext.mounted) {
+                setDialogState(() {
+                  isSaving = false;
+                  errorMessage = 'Gagal menugaskan teknisi: $e';
+                });
+              }
+            }
+          }
+
+          final accent = DashboardV2Tokens.primaryIcon(dialogContext);
+          return ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 440),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    '#${ticket.ticketNo} • ${ticket.jenis}',
+                    style: TextStyle(
+                      color: DashboardV2Tokens.subtitleText(dialogContext),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Pilih satu atau beberapa teknisi untuk menangani tiket ini.',
+                    style: TextStyle(
+                      color: DashboardV2Tokens.primaryText(dialogContext),
+                      fontSize: 13,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    '${selectedTechnicians.length} teknisi dipilih',
+                    style: TextStyle(
+                      color: accent,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  if (technicians.isEmpty)
+                    const Text('Daftar teknisi belum tersedia.')
+                  else
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxHeight:
+                            MediaQuery.sizeOf(dialogContext).height * 0.36,
+                      ),
+                      child: ListView.separated(
+                        shrinkWrap: true,
+                        itemCount: technicians.length,
+                        separatorBuilder: (context, index) =>
+                            const SizedBox(height: 7),
+                        itemBuilder: (context, index) {
+                          final technician = technicians[index];
+                          final isSelected = selectedTechnicians.contains(
+                            technician,
+                          );
+                          return Material(
+                            color: Colors.transparent,
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(14),
+                              onTap: isSaving
+                                  ? null
+                                  : () => setDialogState(() {
+                                      if (isSelected) {
+                                        selectedTechnicians.remove(technician);
+                                      } else {
+                                        selectedTechnicians.add(technician);
+                                      }
+                                      errorMessage = null;
+                                    }),
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 180),
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: isSelected
+                                      ? accent.withValues(alpha: 0.12)
+                                      : DashboardV2Tokens.chevronColor(
+                                          dialogContext,
+                                        ).withValues(alpha: 0.06),
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(
+                                    color: isSelected
+                                        ? accent.withValues(alpha: 0.45)
+                                        : Colors.transparent,
+                                  ),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      isSelected
+                                          ? Icons.check_box_rounded
+                                          : Icons
+                                                .check_box_outline_blank_rounded,
+                                      color: isSelected
+                                          ? accent
+                                          : DashboardV2Tokens.chevronColor(
+                                              dialogContext,
+                                            ),
+                                      size: 20,
+                                    ),
+                                    const SizedBox(width: 9),
+                                    Expanded(
+                                      child: Text(
+                                        technician,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: DashboardV2Tokens.primaryText(
+                                            dialogContext,
+                                          ),
+                                          fontWeight: isSelected
+                                              ? FontWeight.w700
+                                              : FontWeight.w500,
+                                          fontSize: 12.5,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  if (errorMessage != null) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      errorMessage!,
+                      style: const TextStyle(
+                        color: Color(0xFFB91C1C),
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: GlassButton(
+                          variant: GlassButtonVariant.secondary,
+                          label: 'Batal',
+                          onPressed: isSaving
+                              ? null
+                              : () => Navigator.of(dialogContext).pop(false),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: GlassButton(
+                          label: 'Tugaskan',
+                          icon: Icons.check_rounded,
+                          isLoading: isSaving,
+                          onPressed: isSaving || technicians.isEmpty
+                              ? null
+                              : assignTechnician,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+
+    if (assigned != true || !mounted || selectedTechnicians.isEmpty) return;
+    final assignedTechnicians = selectedTechnicians.toList();
+    LiquidHaptics.confirm();
+    setState(() {
+      _acceptedTicketNos.remove(ticket.ticketNo);
+      ticket.status = 'Proses';
+      ticket.teknisi = assignedTechnicians.join(' • ');
+      ticket.logs.insert(
+        0,
+        AdminLogEntry(
+          status: 'Proses',
+          teknisi: assignedTechnicians.join(' • '),
+          catatan: 'Teknisi ditugaskan dan tiket mulai diproses.',
+          waktu: _formatNowTime(),
+        ),
+      );
+    });
+    showGlassSnackBar(
+      context,
+      message: 'Teknisi berhasil ditugaskan ke tiket #${ticket.ticketNo}.',
+      backgroundColor: LiquidGlassTokens.accentGreenAccessible,
+      icon: Icons.check_circle_rounded,
+    );
+  }
+
+  Future<void> _acceptTicket(AdminTicket ticket) async {
+    final confirmed = await showGlassDialog<bool>(
+      context: context,
+      title: const Text('Terima Tiket?'),
+      content: Text(
+        'Tiket #${ticket.ticketNo} akan diterima dan masuk ke tahap Ditugaskan. '
+        'Teknisi dapat dipilih dari tombol Petugas; status server diperbarui '
+        'setelah teknisi dipilih.',
+        textAlign: TextAlign.center,
+      ),
+      actions: [
+        Expanded(
+          child: GlassButton(
+            variant: GlassButtonVariant.secondary,
+            onPressed: () => Navigator.pop(context, false),
+            label: 'Batal',
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: GlassButton(
+            icon: Icons.check_rounded,
+            onPressed: () => Navigator.pop(context, true),
+            label: 'Acc',
+          ),
+        ),
+      ],
+    );
+    if (confirmed != true || !mounted) return;
+
+    if (!mounted) return;
+    LiquidHaptics.confirm();
+    setState(() {
+      _acceptedTicketNos.add(ticket.ticketNo);
+      ticket.logs.insert(
+        0,
+        AdminLogEntry(
+          status: 'Ditugaskan',
+          teknisi: 'Belum Ditugaskan',
+          catatan: 'Tiket diterima Admin IT dan menunggu penugasan teknisi.',
+          waktu: _formatNowTime(),
+        ),
+      );
+    });
+    showGlassSnackBar(
+      context,
+      message: 'Tiket diterima di aplikasi. Pilih petugas agar status tersimpan ke server.',
+      backgroundColor: LiquidGlassTokens.accentGreenAccessible,
+      icon: Icons.check_circle_rounded,
+    );
   }
 
   Future<void> _showDetailHistoriDialog(AdminTicket ticket) async {
@@ -1084,7 +1553,8 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: remoteHistory.map((item) {
-                      final st = item['status'] ??
+                      final st =
+                          item['status'] ??
                           item['status_name'] ??
                           item['nama_status'] ??
                           'Riwayat Server';
@@ -1158,10 +1628,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
   }
 
   Future<void> _showMonthPickerSheet() async {
-    final months = List<DateTime>.generate(
-      12,
-      (i) => DateTime(2026, i + 1),
-    );
+    final months = List<DateTime>.generate(12, (i) => DateTime(2026, i + 1));
     final picked = await showGlassBottomSheet<DateTime>(
       context: context,
       builder: (ctx) {
@@ -1200,21 +1667,24 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                 itemCount: months.length,
                 itemBuilder: (context, index) {
                   final m = months[index];
-                  final isSelected = m.year == _draftMonth.year &&
+                  final isSelected =
+                      m.year == _draftMonth.year &&
                       m.month == _draftMonth.month;
                   return ListTile(
                     minTileHeight: 50,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
                     ),
-                    tileColor:
-                        isSelected ? accent.withValues(alpha: 0.12) : null,
+                    tileColor: isSelected
+                        ? accent.withValues(alpha: 0.12)
+                        : null,
                     title: Text(
                       _formatMonthYear(m),
                       style: TextStyle(
                         fontSize: 14,
-                        fontWeight:
-                            isSelected ? FontWeight.w700 : FontWeight.w500,
+                        fontWeight: isSelected
+                            ? FontWeight.w700
+                            : FontWeight.w500,
                         color: isSelected
                             ? accent
                             : DashboardV2Tokens.primaryText(ctx),
@@ -1247,6 +1717,11 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
     LiquidHaptics.selection();
     setState(() {
       _selectedStatusFilter = statusFilter;
+      _selectedWorkflowStage = switch (statusFilter.toLowerCase()) {
+        'proses' || 'pending' => _TicketWorkflowStage.process,
+        'selesai' || 'selesai tl' || 'batal' => _TicketWorkflowStage.history,
+        _ => _TicketWorkflowStage.open,
+      };
       _activeSection = AdminSection.listPermintaan;
       _currentTabIndex = 1;
       _isNavVisible = true;
@@ -1286,7 +1761,8 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
       }
     } else if (section == AdminSection.monitoringSerenic) {
       try {
-        final list = await ApiService.instance.getAdminSerenicUnsentEncounters();
+        final list = await ApiService.instance
+            .getAdminSerenicUnsentEncounters();
         if (mounted) setState(() => _remoteSerenicEncounters = list);
       } catch (_) {}
     } else if (section == AdminSection.masterUser) {
@@ -1396,8 +1872,8 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
     ];
 
     final pageTitle = switch (_activeSection) {
-      AdminSection.dashboardKomplain || AdminSection.laporanKomplain =>
-        'Dashboard Komplain',
+      AdminSection.dashboardKomplain ||
+      AdminSection.laporanKomplain => 'Dashboard Komplain',
       AdminSection.listPermintaan => 'List Permintaan',
       AdminSection.monitoringSmart => 'Monitoring Smart',
       AdminSection.monitoringSerenic => 'Monitoring Serenic',
@@ -1406,17 +1882,18 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
     };
 
     // Sub-tab 2 pilihan HANYA untuk tab yang memang memiliki sub-halaman
-    final List<(String, AdminSection)>? activeSubTabs = switch (_currentTabIndex) {
-      2 => const [
-          ('Smart', AdminSection.monitoringSmart),
-          ('Serenic', AdminSection.monitoringSerenic),
-        ],
-      3 => const [
-          ('User', AdminSection.masterUser),
-          ('Aplikasi SIMRS', AdminSection.masterAplikasi),
-        ],
-      _ => null,
-    };
+    final List<(String, AdminSection)>? activeSubTabs =
+        switch (_currentTabIndex) {
+          2 => const [
+            ('Smart', AdminSection.monitoringSmart),
+            ('Serenic', AdminSection.monitoringSerenic),
+          ],
+          3 => const [
+            ('User', AdminSection.masterUser),
+            ('Aplikasi SIMRS', AdminSection.masterAplikasi),
+          ],
+          _ => null,
+        };
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -1499,7 +1976,10 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                                   semanticLabel:
                                       'Logo Kemenkes RSAB Harapan Kita',
                                   errorBuilder: (context, error, stackTrace) {
-                                    return const SizedBox(width: 80, height: 36);
+                                    return const SizedBox(
+                                      width: 80,
+                                      height: 36,
+                                    );
                                   },
                                 ),
                               ),
@@ -1824,14 +2304,14 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
               (
                 label: 'Dibuat',
                 value: '$_komplainDibuatCount',
-                color: const Color(0xFF0284C7),
+                color: LiquidGlassTokens.primaryBlue,
                 icon: Icons.note_add_outlined,
                 filter: 'Dibuat',
               ),
               (
                 label: 'Proses',
                 value: '$_komplainProsesCount',
-                color: const Color(0xFF7C3AED),
+                color: LiquidGlassTokens.accentCyan,
                 icon: Icons.settings_rounded,
                 filter: 'Proses',
               ),
@@ -1896,6 +2376,18 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
         index: 4,
         child: _buildTechnicianPerformanceCard(
           context,
+          isDark: isDark,
+          bulanLabel: bulanLabel,
+          rows: perfRows,
+        ),
+      ),
+
+      const SizedBox(height: 18),
+
+      // Ranking Teknisi Bulanan
+      LiquidStaggeredEntrance(
+        index: 5,
+        child: AdminTechnicianRankingCard(
           isDark: isDark,
           bulanLabel: bulanLabel,
           rows: perfRows,
@@ -1985,11 +2477,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
               if (compact) {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    picker,
-                    const SizedBox(height: 10),
-                    applyBtn,
-                  ],
+                  children: [picker, const SizedBox(height: 10), applyBtn],
                 );
               }
 
@@ -2191,6 +2679,10 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
 
       const SizedBox(height: 22),
 
+      _buildWorkflowStageSelector(context),
+
+      const SizedBox(height: 14),
+
       Wrap(
         alignment: WrapAlignment.spaceBetween,
         crossAxisAlignment: WrapCrossAlignment.center,
@@ -2200,7 +2692,8 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
           Semantics(
             header: true,
             child: Text(
-              'Daftar Tiket Masuk (${filtered.length})',
+              'Daftar Tiket ${_workflowStageLabel(_selectedWorkflowStage)} '
+              '(${filtered.length})',
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
@@ -2238,75 +2731,174 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                 ),
               )
             : filtered.isEmpty
-                ? GlassSurface(
-                    key: const ValueKey('admin-empty'),
-                    variant: GlassSurfaceVariant.frosted,
-                    tier: GlassSurfaceTier.simulated,
-                    borderRadius: BorderRadius.circular(24),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 20,
-                      vertical: 32,
+            ? GlassSurface(
+                key: const ValueKey('admin-empty'),
+                variant: GlassSurfaceVariant.frosted,
+                tier: GlassSurfaceTier.simulated,
+                borderRadius: BorderRadius.circular(24),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 32,
+                ),
+                child: Column(
+                  children: [
+                    Icon(
+                      Icons.inbox_outlined,
+                      size: 40,
+                      color: DashboardV2Tokens.primaryIcon(context),
                     ),
-                    child: Column(
-                      children: [
-                        Icon(
-                          Icons.inbox_outlined,
-                          size: 40,
-                          color: DashboardV2Tokens.primaryIcon(context),
-                        ),
-                        const SizedBox(height: 10),
-                        Text(
-                          'Tidak ada tiket sesuai filter',
-                          style: TextStyle(
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.w700,
-                            color: DashboardV2Tokens.primaryText(context),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        GlassButton(
-                          variant: GlassButtonVariant.glass,
-                          onPressed: _resetFilters,
-                          label: 'Tampilkan Semua Tiket',
-                        ),
-                      ],
+                    const SizedBox(height: 10),
+                    Text(
+                      'Tidak ada tiket sesuai filter',
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
+                        color: DashboardV2Tokens.primaryText(context),
+                      ),
                     ),
-                  )
-                : Column(
-                    key: ValueKey('admin-list-${filtered.length}'),
-                    children: List.generate(filtered.length, (i) {
-                      final ticket = filtered[i];
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: LiquidStaggeredEntrance(
-                          index: i.clamp(0, 4),
-                          child: _buildTicketCard(ticket),
-                        ),
-                      );
-                    }),
-                  ),
+                    const SizedBox(height: 12),
+                    GlassButton(
+                      variant: GlassButtonVariant.glass,
+                      onPressed: _resetFilters,
+                      label: 'Tampilkan Semua Tiket',
+                    ),
+                  ],
+                ),
+              )
+            : Column(
+                key: ValueKey('admin-list-${filtered.length}'),
+                children: List.generate(filtered.length, (i) {
+                  final ticket = filtered[i];
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: LiquidStaggeredEntrance(
+                      index: i.clamp(0, 4),
+                      child: _buildTicketCard(ticket),
+                    ),
+                  );
+                }),
+              ),
       ),
     ];
+  }
+
+  Widget _buildWorkflowStageSelector(BuildContext context) {
+    final accent = DashboardV2Tokens.primaryIcon(context);
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: _TicketWorkflowStage.values.map((stage) {
+          final isSelected = _selectedWorkflowStage == stage;
+          return Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: ChoiceChip(
+              key: ValueKey('admin-workflow-${stage.name}'),
+              selected: isSelected,
+              showCheckmark: false,
+              onSelected: (_) {
+                if (isSelected) return;
+                LiquidHaptics.selection();
+                setState(() => _selectedWorkflowStage = stage);
+              },
+              label: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(_workflowStageLabel(stage)),
+                  const SizedBox(width: 7),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: isSelected
+                          ? accent.withValues(alpha: 0.14)
+                          : DashboardV2Tokens.chevronColor(context)
+                                .withValues(alpha: 0.10),
+                      borderRadius: BorderRadius.circular(9),
+                    ),
+                    child: Text(
+                      '${_workflowStageCount(stage)}',
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: isSelected
+                            ? accent
+                            : DashboardV2Tokens.subtitleText(context),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              labelStyle: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: isSelected
+                    ? accent
+                    : DashboardV2Tokens.subtitleText(context),
+              ),
+              selectedColor: accent.withValues(alpha: 0.12),
+              backgroundColor: Theme.of(context).brightness == Brightness.dark
+                  ? Colors.white.withValues(alpha: 0.06)
+                  : Colors.white.withValues(alpha: 0.74),
+              side: BorderSide(
+                color: isSelected
+                    ? accent.withValues(alpha: 0.38)
+                    : DashboardV2Tokens.chevronColor(context)
+                          .withValues(alpha: 0.18),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(15),
+              ),
+              materialTapTargetSize: MaterialTapTargetSize.padded,
+            ),
+          );
+        }).toList(),
+      ),
+    );
   }
 
   List<String> get _resolvedMasterUsers => _remoteUsers.isNotEmpty
       ? _remoteUsers.map((u) {
           final name = u['name']?.toString() ?? '-';
           final email = u['email']?.toString() ?? '';
-          final active = (u['is_active'] as num?)?.toInt() == 1 ? 'Aktif' : 'Nonaktif';
-          return email.isNotEmpty ? '$name — $email ($active)' : '$name ($active)';
+          final active = (u['is_active'] as num?)?.toInt() == 1
+              ? 'Aktif'
+              : 'Nonaktif';
+          return email.isNotEmpty
+              ? '$name — $email ($active)'
+              : '$name ($active)';
         }).toList()
       : (_liveTeknisiList.isNotEmpty ? _liveTeknisiList : _daftarTeknisi);
 
+  List<String> get _resolvedTechnicianList =>
+      _liveTeknisiList.isNotEmpty ? _liveTeknisiList : _daftarTeknisi;
+
   Widget _buildTicketCard(AdminTicket ticket) {
+    final stage = _selectedWorkflowStage;
+    final displayStatus = stage == _TicketWorkflowStage.assigned
+        ? 'Ditugaskan'
+        : ticket.status;
     return AdminTicketCard(
       ticket: ticket,
-      statusBgColor: _statusBgColor(ticket.status),
-      statusTextColor: _statusTextColor(ticket.status),
+      statusBgColor: _statusBgColor(displayStatus),
+      statusTextColor: _statusTextColor(displayStatus),
       priorityBgColor: _priorityBgColor(ticket.prioritas),
       priorityTextColor: _priorityTextColor(ticket.prioritas),
-      onTindakLanjut: () => _showTindakLanjutSheet(ticket),
+      onTindakLanjut: stage == _TicketWorkflowStage.open
+          ? () => _acceptTicket(ticket)
+          : () => _showTindakLanjutSheet(ticket),
       onDetailHistori: () => _showDetailHistoriDialog(ticket),
+      primaryActionLabel: stage == _TicketWorkflowStage.open
+          ? 'Acc'
+          : 'Tindak Lanjut',
+      statusLabel: displayStatus,
+      showPrimaryAction:
+          stage == _TicketWorkflowStage.open ||
+          stage == _TicketWorkflowStage.process,
+      showPetugasAction: stage == _TicketWorkflowStage.assigned,
+      onPetugas: () => _showTechnicianDialog(ticket),
     );
   }
 }

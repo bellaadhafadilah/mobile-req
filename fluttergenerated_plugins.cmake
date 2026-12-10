@@ -1,0 +1,10 @@
+android/app/build.gradle.kts
+android/app/google-services.json
+android/settings.gradle.kts
+lib/core/network/api_client.dart
+lib/main.dart
+lib/services/firestore_service.dart
+macos/Flutter/GeneratedPluginRegistrant.swift
+pubspec.lock
+pubspec.yaml
+windows/flutter/generated_plugin_registrant.cc

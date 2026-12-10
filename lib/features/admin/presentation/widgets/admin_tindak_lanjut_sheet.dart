@@ -40,15 +40,16 @@ class _AdminTindakLanjutSheetState extends State<AdminTindakLanjutSheet> {
     _statusItems = widget.statusOptions.toSet().toList();
     _draftStatus = _statusItems.contains(widget.ticket.status)
         ? widget.ticket.status
-        : (_statusItems.contains('Proses')
-            ? 'Proses'
-            : (_statusItems.isNotEmpty ? _statusItems.first : 'Proses'));
+        : (_statusItems.contains('Dibuat')
+              ? 'Dibuat'
+              : (_statusItems.isNotEmpty ? _statusItems.first : 'Dibuat'));
     if (!_statusItems.contains(_draftStatus)) {
       _statusItems.insert(0, _draftStatus);
     }
 
     _teknisiItems = widget.daftarTeknisi.toSet().toList();
-    _draftTeknisi = widget.ticket.teknisi != null &&
+    _draftTeknisi =
+        widget.ticket.teknisi != null &&
             widget.ticket.teknisi!.trim().isNotEmpty
         ? widget.ticket.teknisi
         : (_teknisiItems.isNotEmpty ? _teknisiItems.first : null);
@@ -60,8 +61,8 @@ class _AdminTindakLanjutSheetState extends State<AdminTindakLanjutSheet> {
     _draftPrioritas = _prioritasItems.contains(widget.ticket.prioritas)
         ? widget.ticket.prioritas
         : (_prioritasItems.isNotEmpty
-            ? _prioritasItems.first
-            : widget.ticket.prioritas);
+              ? _prioritasItems.first
+              : widget.ticket.prioritas);
     if (!_prioritasItems.contains(_draftPrioritas)) {
       _prioritasItems.insert(0, _draftPrioritas);
     }
@@ -209,8 +210,8 @@ class _AdminTindakLanjutSheetState extends State<AdminTindakLanjutSheet> {
                     color: prio == 'Urgent'
                         ? LiquidGlassTokens.accentRed
                         : prio == 'Tinggi'
-                            ? LiquidGlassTokens.accentOrange
-                            : LiquidGlassTokens.primaryBlue,
+                        ? LiquidGlassTokens.accentOrange
+                        : LiquidGlassTokens.primaryBlue,
                   ),
                 ),
                 const SizedBox(width: 8),

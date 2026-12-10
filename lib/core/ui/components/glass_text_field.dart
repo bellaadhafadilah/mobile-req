@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
 import '../motion/liquid_motion.dart';
 import '../tokens/dashboard_v2_tokens.dart';
 import '../tokens/liquid_glass_tokens.dart';
@@ -146,13 +147,14 @@ class GlassTextFormField extends StatelessWidget {
             ? LiquidGlassTokens.surfaceSolidDark
             : LiquidGlassTokens.surfaceSolidLight)
         : (isDark
-            ? const Color(0xFF131A29).withValues(alpha: 0.78)
+              ? const Color(0xFF142627).withValues(alpha: 0.78)
             : Colors.white.withValues(alpha: 0.86));
 
     final effectiveDecoration = decoration.copyWith(
       filled: true,
       fillColor: effectiveFill,
-      hintStyle: decoration.hintStyle ??
+      hintStyle:
+          decoration.hintStyle ??
           TextStyle(
             color: DashboardV2Tokens.chevronColor(context),
             fontSize: 14,
@@ -161,7 +163,8 @@ class GlassTextFormField extends StatelessWidget {
       enabledBorder: decoration.enabledBorder ?? baseBorder,
       focusedBorder: decoration.focusedBorder ?? focusedBorder,
       errorBorder: decoration.errorBorder ?? errorBorder,
-      focusedErrorBorder: decoration.focusedErrorBorder ??
+      focusedErrorBorder:
+          decoration.focusedErrorBorder ??
           OutlineInputBorder(
             borderRadius: radius,
             borderSide: const BorderSide(
@@ -169,7 +172,8 @@ class GlassTextFormField extends StatelessWidget {
               width: 1.6,
             ),
           ),
-      contentPadding: decoration.contentPadding ??
+      contentPadding:
+          decoration.contentPadding ??
           const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
     );
 
@@ -183,7 +187,8 @@ class GlassTextFormField extends StatelessWidget {
         keyboardType: keyboardType,
         textCapitalization: textCapitalization,
         textInputAction: textInputAction,
-        style: style ??
+        style:
+            style ??
             TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w500,

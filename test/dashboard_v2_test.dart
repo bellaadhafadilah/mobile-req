@@ -14,6 +14,20 @@ import 'package:req_rsab/features/dashboard_req/presentation/pages/dashboard_req
 import 'package:req_rsab/features/komplain/presentation/pages/komplain_form_page.dart';
 import 'package:req_rsab/features/permintaan/presentation/pages/request_form_page.dart';
 import 'package:req_rsab/features/home/presentation/pages/home_page.dart';
+import 'package:req_rsab/features/technician/presentation/pages/technician_dashboard_page.dart';
+import 'package:req_rsab/features/technician/presentation/pages/technician_notifications_page.dart';
+import 'package:req_rsab/services/api_service.dart';
+
+Future<PelaporProfile> _emptyReporterProfile() async => const PelaporProfile(
+  name: '',
+  username: '',
+  email: '',
+  jenisPelapor: null,
+  unitKerja: '',
+  ruangan: '',
+  noTelepon: '',
+  extension: '',
+);
 
 double _contrastRatio(Color foreground, Color background) {
   final fg = Color.alphaBlend(foreground, background);
@@ -26,8 +40,11 @@ double _contrastRatio(Color foreground, Color background) {
 
 void main() {
   test('Dashboard v2 color pairs satisfy WCAG AA (>= 4.5:1)', () {
-    // Tipografi dan ikon di atas latar aurora (#DCEBF8) & kapsul kaca (>= .85 putih)
-    for (final bg in const [Color(0xFFDCEBF8), Color(0xFFFFFFFF)]) {
+    // Tipografi dan ikon di atas latar solid & kapsul kaca.
+    for (final bg in const [
+      DashboardV2Tokens.backgroundLight,
+      Color(0xFFFFFFFF),
+    ]) {
       expect(
         _contrastRatio(DashboardV2Tokens.eyebrowBlue, bg),
         greaterThanOrEqualTo(4.5),
@@ -55,7 +72,7 @@ void main() {
     }
 
     // Kartu aksi utama varian tinted
-    const tintedSolid = Color(0xFF093A80);
+    const tintedSolid = Color(0xFF005F70);
     expect(
       _contrastRatio(Colors.white, tintedSolid),
       greaterThanOrEqualTo(4.5),
@@ -70,51 +87,57 @@ void main() {
     );
   });
 
-  testWidgets(
-    'AuroraBackground renders 6 static radial orbs and disables them on highContrast',
-    (WidgetTester tester) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: LiquidGlassTheme.light(),
-          home: const MediaQuery(
-            data: MediaQueryData(size: Size(390, 844)),
-            child: AuroraBackground(child: SizedBox.shrink()),
-          ),
-        ),
-      );
+  testWidgets('AuroraBackground uses solid theme colors without gradients', (
+    WidgetTester tester,
+  ) async {
+    final backgroundFinder = find.descendant(
+      of: find.byType(AuroraBackground),
+      matching: find.byType(ColoredBox),
+    );
+    final gradientFinder = find.descendant(
+      of: find.byType(AuroraBackground),
+      matching: find.byWidgetPredicate(
+        (widget) =>
+            widget is DecoratedBox &&
+            widget.decoration is BoxDecoration &&
+            (widget.decoration as BoxDecoration).gradient != null,
+      ),
+    );
 
-      final orbFinder = find.descendant(
-        of: find.byType(AuroraBackground),
-        matching: find.byWidgetPredicate(
-          (w) =>
-              w is DecoratedBox &&
-              w.decoration is BoxDecoration &&
-              (w.decoration as BoxDecoration).gradient is RadialGradient,
-        ),
-      );
-      expect(orbFinder, findsNWidgets(6));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: LiquidGlassTheme.light(),
+        home: const AuroraBackground(child: SizedBox.shrink()),
+      ),
+    );
+    expect(
+      tester.widget<ColoredBox>(backgroundFinder).color,
+      DashboardV2Tokens.backgroundLight,
+    );
+    expect(gradientFinder, findsNothing);
 
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: LiquidGlassTheme.light(),
-          home: const MediaQuery(
-            data: MediaQueryData(size: Size(390, 844), highContrast: true),
-            child: AuroraBackground(child: SizedBox.shrink()),
-          ),
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: LiquidGlassTheme.light(),
+        home: Theme(
+          data: LiquidGlassTheme.dark(),
+          child: const AuroraBackground(child: SizedBox.shrink()),
         ),
-      );
-      expect(orbFinder, findsNothing);
-    },
-  );
+      ),
+    );
+    expect(
+      tester.widget<ColoredBox>(backgroundFinder).color,
+      DashboardV2Tokens.backgroundDark,
+    );
+    expect(gradientFinder, findsNothing);
+    expect(tester.getSize(find.byType(AuroraBackground)), const Size(800, 600));
+  });
 
   testWidgets(
     'HomePage v2 enforces exact 3 active BackdropFilters and 0 in fallback modes',
     (WidgetTester tester) async {
       await tester.pumpWidget(
-        MaterialApp(
-          theme: LiquidGlassTheme.light(),
-          home: const HomePage(),
-        ),
+        MaterialApp(theme: LiquidGlassTheme.light(), home: const HomePage()),
       );
       await tester.pump(const Duration(milliseconds: 350));
 
@@ -138,10 +161,7 @@ void main() {
       addTearDown(() => GlassSurface.lowEndFallbackMode = false);
 
       await tester.pumpWidget(
-        MaterialApp(
-          theme: LiquidGlassTheme.light(),
-          home: const HomePage(),
-        ),
+        MaterialApp(theme: LiquidGlassTheme.light(), home: const HomePage()),
       );
       await tester.pump(const Duration(milliseconds: 350));
       expect(find.byType(BackdropFilter), findsNothing);
@@ -179,23 +199,25 @@ void main() {
       final imageWidget = tester.widget<Image>(find.byType(Image).first);
       expect(imageWidget.fit, BoxFit.contain);
       expect(imageWidget.semanticLabel, 'Logo Kemenkes RSAB Harapan Kita');
-      expect(find.bySemanticsLabel('Logo Kemenkes RSAB Harapan Kita'),
-          findsOneWidget);
+      expect(
+        find.bySemanticsLabel('Logo Kemenkes RSAB Harapan Kita'),
+        findsOneWidget,
+      );
 
       // Geometry checks on standard 390x844
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1.0;
       await tester.pumpWidget(
-        MaterialApp(
-          theme: LiquidGlassTheme.light(),
-          home: const HomePage(),
-        ),
+        MaterialApp(theme: LiquidGlassTheme.light(), home: const HomePage()),
       );
       await tester.pump(const Duration(milliseconds: 350));
 
       final logoutHeaderSize = tester.getSize(find.byTooltip('Keluar'));
       expect(logoutHeaderSize.width, greaterThanOrEqualTo(48.0));
       expect(logoutHeaderSize.height, greaterThanOrEqualTo(48.0));
+      final profileHeaderSize = tester.getSize(find.byTooltip('Profil'));
+      expect(profileHeaderSize.width, greaterThanOrEqualTo(48.0));
+      expect(profileHeaderSize.height, greaterThanOrEqualTo(48.0));
 
       final primaryCardRect = tester.getRect(
         find.ancestor(
@@ -205,9 +227,7 @@ void main() {
       );
       expect(primaryCardRect.height, greaterThanOrEqualTo(104.0));
 
-      for (final menuTitle in const [
-        'Dashboard Permintaan',
-      ]) {
+      for (final menuTitle in const ['Dashboard Permintaan']) {
         final cardRect = tester.getRect(
           find.ancestor(
             of: find.text(menuTitle),
@@ -216,6 +236,10 @@ void main() {
         );
         expect(cardRect.height, greaterThanOrEqualTo(92.0));
       }
+
+      await tester.tap(find.byTooltip('Profil'));
+      await tester.pumpAndSettle();
+      expect(find.text('Profil Pelapor'), findsOneWidget);
     },
   );
 
@@ -226,7 +250,7 @@ void main() {
         const LoginPage(),
         const CekStatusPage(),
         const RequestFormPage(),
-        const KomplainFormPage(),
+        KomplainFormPage(profileLoader: _emptyReporterProfile),
         const DashboardReqPage(),
       ];
 
@@ -306,8 +330,9 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 200));
 
-        final gesture =
-            await tester.startGesture(tester.getCenter(find.text('Tekan')));
+        final gesture = await tester.startGesture(
+          tester.getCenter(find.text('Tekan')),
+        );
         await tester.pump(const Duration(milliseconds: 50));
         await gesture.up();
         await tester.pumpAndSettle();
@@ -321,10 +346,7 @@ void main() {
     'LoginPage routes Admin account automatically to AdminDashboardPage without manual role switcher',
     (WidgetTester tester) async {
       await tester.pumpWidget(
-        MaterialApp(
-          theme: LiquidGlassTheme.light(),
-          home: const LoginPage(),
-        ),
+        MaterialApp(theme: LiquidGlassTheme.light(), home: const LoginPage()),
       );
       await tester.pump(const Duration(milliseconds: 350));
 
@@ -353,7 +375,7 @@ void main() {
   );
 
   testWidgets(
-    'AdminDashboardPage filters tabs and executes Tindak Lanjut workflow cleanly',
+    'AdminDashboardPage separates ticket acceptance from technician assignment',
     (WidgetTester tester) async {
       await tester.pumpWidget(
         MaterialApp(
@@ -400,7 +422,63 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('#REQ-2026-0104'), findsOneWidget);
+      expect(find.text('#KMP-2026-0219'), findsNothing);
+      expect(find.text('Acc'), findsOneWidget);
+      expect(find.text('Petugas'), findsNothing);
+
+      final acceptButton = find.text('Acc').first;
+      await tester.ensureVisible(acceptButton);
+      await tester.tap(acceptButton);
+      await tester.pumpAndSettle();
+      expect(find.text('Terima Tiket?'), findsOneWidget);
+      await tester.tap(find.text('Acc').last);
+      await tester.pumpAndSettle();
+      expect(find.text('#REQ-2026-0104'), findsNothing);
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('admin-workflow-assigned')));
+      await tester.pumpAndSettle();
+      expect(find.text('#REQ-2026-0102'), findsOneWidget);
+      expect(find.text('#REQ-2026-0104'), findsOneWidget);
+      expect(find.text('Ditugaskan'), findsNWidgets(3));
+      expect(find.text('Mulai Proses'), findsNothing);
+      expect(find.text('Tindak Lanjut'), findsNothing);
+
+      final petugasButton = find.text('Petugas').first;
+      await tester.ensureVisible(petugasButton);
+      await tester.tap(petugasButton);
+      await tester.pumpAndSettle();
+      expect(find.text('Pilih Petugas Teknisi'), findsOneWidget);
+      expect(find.text('Eka Wijaya — Database & Integrasi'), findsWidgets);
+      expect(find.text('Tugaskan'), findsOneWidget);
+      final citraOption = find.text('Citra Lestari — SIMRS & Aplikasi').last;
+      await tester.ensureVisible(citraOption);
+      await tester.tap(citraOption);
+      await tester.pumpAndSettle();
+      final budiOption = find
+          .text('Budi Santoso — Infrastruktur & Server')
+          .last;
+      await tester.ensureVisible(budiOption);
+      await tester.tap(budiOption);
+      await tester.pumpAndSettle();
+      expect(find.text('2 teknisi dipilih'), findsOneWidget);
+      await tester.tap(find.text('Tugaskan'));
+      await tester.pumpAndSettle();
+      expect(find.text('#REQ-2026-0102'), findsOneWidget);
+
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
+      final processTab = find.byKey(const ValueKey('admin-workflow-process'));
+      await tester.ensureVisible(processTab);
+      await tester.tap(processTab);
+      await tester.pumpAndSettle();
       expect(find.text('#KMP-2026-0219'), findsOneWidget);
+      expect(find.text('#REQ-2026-0102'), findsNothing);
+      expect(find.text('#REQ-2026-0104'), findsOneWidget);
+      expect(find.textContaining('Citra Lestari'), findsOneWidget);
+      expect(find.textContaining('Budi Santoso'), findsOneWidget);
+      expect(find.text('Tindak Lanjut'), findsNWidgets(2));
 
       final tindakBtn = find
           .descendant(
@@ -446,6 +524,164 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Teknisi: $techName'), findsWidgets);
+    },
+  );
+
+  testWidgets(
+    'TechnicianDashboardPage opens notifications and marks them as read',
+    (WidgetTester tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: LiquidGlassTheme.light(),
+          home: TechnicianDashboardPage(
+            technicianName: 'Eka Wijaya',
+            queueLoader: () async => const [
+              TechnicianTicket(
+                ticketNo: 'IT-2026-0148',
+                title: 'PC loket tidak terhubung ke jaringan',
+                unit: 'Loket',
+                priority: 'Tinggi',
+                status: 'Menunggu pengerjaan',
+                teknisiNames: ['Eka Wijaya'],
+              ),
+            ],
+            historyLoader: () async => const [],
+            notificationLoader: () async => const [
+              TechnicianNotification(
+                id: 'assignment-0148',
+                title: 'Tugas baru ditugaskan',
+                message: 'PC loket tidak terhubung ke jaringan • IT-2026-0148',
+                timeLabel: 'Baru saja',
+                icon: Icons.assignment_rounded,
+                ticketNumber: 'IT-2026-0148',
+              ),
+              TechnicianNotification(
+                id: 'progress-0142',
+                title: 'Tugas sedang dikerjakan',
+                message:
+                    'Printer ruang perawat tidak bisa mencetak • IT-2026-0142',
+                timeLabel: 'Hari ini',
+                icon: Icons.engineering_rounded,
+                ticketNumber: 'IT-2026-0142',
+              ),
+            ],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey('technician-unread-notification-count')),
+        findsOneWidget,
+      );
+      await tester.tap(
+        find.byKey(const ValueKey('technician-notification-button')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Notifikasi'), findsOneWidget);
+      expect(find.text('2 belum dibaca'), findsOneWidget);
+      await tester.tap(find.text('Tugas baru ditugaskan'));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('technician-notification-detail-dialog')),
+        findsOneWidget,
+      );
+      expect(find.text('1 belum dibaca'), findsOneWidget);
+      await tester.tap(
+        find.byKey(const ValueKey('technician-notification-detail-close')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Notifikasi'), findsOneWidget);
+      expect(find.text('1 belum dibaca'), findsOneWidget);
+      await tester.tap(find.text('Baca semua'));
+      await tester.pumpAndSettle();
+      expect(find.text('0 belum dibaca'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Kembali ke Dashboard Teknisi'));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('technician-unread-notification-count')),
+        findsNothing,
+      );
+
+      await tester.tap(
+        find.byKey(const ValueKey('technician-notification-button')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Tugas baru ditugaskan'));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('technician-notification-detail-dialog')),
+        findsOneWidget,
+      );
+      expect(find.text('Detail notifikasi'), findsOneWidget);
+      expect(
+        find.text('PC loket tidak terhubung ke jaringan • IT-2026-0148'),
+        findsWidgets,
+      );
+      await tester.tap(
+        find.byKey(const ValueKey('technician-notification-detail-close')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Notifikasi'), findsOneWidget);
+    },
+  );
+
+  test('TechnicianNotification parses nested Laravel notification data', () {
+    final notification = TechnicianNotification.fromJson({
+      'id': 'notification-1',
+      'data': {
+        'title': 'Tugas baru ditugaskan',
+        'message': 'Tiket IT-2026-0148 telah ditugaskan.',
+        'ticket_no': 'IT-2026-0148',
+      },
+      'read_at': '2026-12-10T09:30:00Z',
+      'created_at': '2026-12-10T09:00:00Z',
+    });
+
+    expect(notification.id, 'notification-1');
+    expect(notification.title, 'Tugas baru ditugaskan');
+    expect(notification.message, 'Tiket IT-2026-0148 telah ditugaskan.');
+    expect(notification.ticketNumber, 'IT-2026-0148');
+    expect(notification.isRead, isTrue);
+    expect(notification.icon, Icons.assignment_rounded);
+  });
+
+  testWidgets(
+    'TechnicianNotificationsPage fits a narrow screen with larger text',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: LiquidGlassTheme.light(),
+          home: MediaQuery(
+            data: const MediaQueryData(
+              size: Size(360, 800),
+              textScaler: TextScaler.linear(1.5),
+            ),
+            child: TechnicianNotificationsPage(
+              notifications: const [
+                TechnicianNotification(
+                  id: 'notice-1',
+                  title: 'Tugas baru ditugaskan',
+                  message: 'Tiket IT-2026-0148 siap dikerjakan.',
+                  timeLabel: 'Baru saja',
+                  icon: Icons.assignment_rounded,
+                  ticketNumber: 'IT-2026-0148',
+                ),
+              ],
+              onNotificationsChanged: (_) {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Notifikasi'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     },
   );
 
@@ -510,10 +746,7 @@ void main() {
     'HomePage logout button returns to LoginPage for switching between User and Admin',
     (WidgetTester tester) async {
       await tester.pumpWidget(
-        MaterialApp(
-          theme: LiquidGlassTheme.light(),
-          home: const HomePage(),
-        ),
+        MaterialApp(theme: LiquidGlassTheme.light(), home: const HomePage()),
       );
       await tester.pump(const Duration(milliseconds: 350));
 
